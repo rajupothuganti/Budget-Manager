@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="Debt Manager">
+    <meta name="apple-mobile-web-app-title" content="Budget Manager">
     <meta name="theme-color" content="#4f46e5">
-    <title>Debt Manager - Personal Lending & Borrowing</title>
+    <title>Budget Manager — Debt Manager</title>
 
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -45,7 +45,6 @@
             padding-bottom: calc(1.5rem + var(--sab));
         }
 
-        /* Smooth animations */
         @keyframes fadeIn {
             from { opacity: 0; transform: translateY(6px); }
             to { opacity: 1; transform: translateY(0); }
@@ -69,24 +68,34 @@
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 font-sans">
 
     <!-- Toast Container -->
-    <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-[100] flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-[120] flex flex-col gap-2 pointer-events-none"></div>
 
     <!-- ==================== STICKY HEADER & DATE SIMULATOR ==================== -->
     <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80">
-        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2 sm:gap-3">
             <!-- Brand & Title -->
-            <div class="flex items-center gap-3 min-w-0">
+            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/25 shrink-0">
                     <i data-lucide="wallet" class="w-5 h-5"></i>
                 </div>
                 <div class="min-w-0">
-                    <h1 class="font-bold text-base sm:text-lg tracking-tight leading-tight truncate">Debt Manager</h1>
-                    <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">Given / Received Date Anchor Interest</p>
+                    <h1 class="font-bold text-sm sm:text-lg tracking-tight leading-tight truncate">Budget Manager</h1>
+                    <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">Debt Manager · Happening Date Anchor</p>
                 </div>
             </div>
 
             <!-- Header Actions -->
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <!-- Compact User / Cloud Sync Status Pill -->
+                <button id="sync-status-pill" onclick="openAuthModal()" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition-colors bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+                    <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                    <span id="sync-label">Offline</span>
+                </button>
+                <button id="sync-status-pill-mobile" onclick="openAuthModal()" title="Account & Cloud Sync" class="sm:hidden p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 relative">
+                    <i data-lucide="cloud" class="w-4 h-4"></i>
+                    <span id="sync-dot-mobile" class="w-2 h-2 rounded-full bg-slate-400 absolute top-1.5 right-1.5 ring-2 ring-white dark:ring-slate-800"></span>
+                </button>
+
                 <button onclick="exportCSV()" title="Export CSV" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors" aria-label="Export CSV">
                     <i data-lucide="download" class="w-4 h-4"></i>
                 </button>
@@ -94,15 +103,28 @@
                     <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
                     <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
                 </button>
-                <button onclick="openDebtModal()" class="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-md shadow-indigo-500/25 transition-all">
+                <button onclick="openDebtModal()" class="px-3 sm:px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-md shadow-indigo-500/25 transition-all">
                     <i data-lucide="plus" class="w-4 h-4"></i>
-                    <span class="hidden sm:inline">Add Entry</span>
+                    <span class="hidden sm:inline">Add Debt</span>
                     <span class="sm:hidden">Add</span>
                 </button>
             </div>
         </div>
 
-        <!-- Prominent "Calculate As Of" Live Date Simulator Bar -->
+        <!-- One-Tap Cloud Upload Banner (Shown when signed in & local entries not yet in Firestore) -->
+        <div id="upload-local-banner" class="hidden border-t border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/50">
+            <div class="max-w-4xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2 text-amber-900 dark:text-amber-200 font-medium">
+                    <i data-lucide="upload-cloud" class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0"></i>
+                    <span id="upload-local-text">You have local entries not yet synced to your cloud account.</span>
+                </div>
+                <button onclick="uploadLocalToCloud()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition-colors shadow-sm">
+                    Upload Local Data to Cloud
+                </button>
+            </div>
+        </div>
+
+        <!-- Live "Calculate As Of" Date Simulator Bar -->
         <div class="border-t border-indigo-100 dark:border-indigo-900/60 bg-indigo-50/75 dark:bg-indigo-950/40">
             <div class="max-w-4xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-indigo-950 dark:text-indigo-100 font-semibold">
@@ -117,7 +139,7 @@
                     <button onclick="shiftAsOfDays(1)" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-indigo-200/80 dark:border-indigo-700/70 text-indigo-700 dark:text-indigo-300 font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors">
                         +1 Day
                     </button>
-                    <button onclick="shiftAsOfDays(4)" class="px-2 py-1 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition-colors shadow-sm">
+                    <button onclick="setAsOfDate('2026-12-24')" class="px-2 py-1 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition-colors shadow-sm">
                         +4 Days (→ 24 Dec)
                     </button>
                     <button onclick="resetAsOfToday()" class="px-2 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-200 font-semibold hover:bg-indigo-200 dark:hover:bg-indigo-500/30 transition-colors">
@@ -144,7 +166,7 @@
                         </span>
                     </div>
                     <p id="kpi-receive" class="text-2xl font-extrabold tracking-tight text-emerald-600 dark:text-emerald-400">₹0</p>
-                    <p id="kpi-receive-sub" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Principal + accrued interest</p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Principal + accrued interest</p>
                 </div>
 
                 <!-- To Pay (Borrowed) -->
@@ -157,7 +179,7 @@
                         </span>
                     </div>
                     <p id="kpi-pay" class="text-2xl font-extrabold tracking-tight text-rose-600 dark:text-rose-400">₹0</p>
-                    <p id="kpi-pay-sub" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Principal + accrued interest</p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Principal + accrued interest</p>
                 </div>
 
                 <!-- Net Balance -->
@@ -170,7 +192,7 @@
                         </span>
                     </div>
                     <p id="kpi-net" class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">₹0</p>
-                    <p id="kpi-net-sub" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Overall position</p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Overall position</p>
                 </div>
             </div>
 
@@ -183,7 +205,7 @@
                     <span class="text-slate-300 dark:text-slate-600">|</span>
                     <span id="interest-flow-out" class="font-bold text-rose-600 dark:text-rose-400">-₹0/mo outgoing</span>
                 </div>
-                <span class="text-[11px] text-slate-400">Interest counts strictly on/after anchor day</span>
+                <span id="account-inline-label" class="text-[11px] text-slate-400">Interest counts strictly on/after happening day</span>
             </div>
         </section>
 
@@ -210,7 +232,7 @@
             </div>
         </section>
 
-        <!-- 3. Expandable Person Cards List -->
+        <!-- 3. Expandable Friend Cards List -->
         <section id="debt-list" class="space-y-3">
             <!-- Cards injected via JS -->
         </section>
@@ -220,17 +242,105 @@
     <footer class="mt-auto py-5 px-4 border-t border-slate-200/80 dark:border-slate-800/80">
         <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
             <p class="font-medium">Developed by Mr. Raj Reddy Pothuganti</p>
-            <button onclick="resetDemoData()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-semibold transition-colors">
-                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset Demo
-            </button>
+            <div class="flex items-center gap-2">
+                <button onclick="openAuthModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-semibold transition-colors">
+                    <i data-lucide="cloud" class="w-3.5 h-3.5"></i> Cloud Sync
+                </button>
+                <button onclick="loadSampleData()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-semibold transition-colors">
+                    <i data-lucide="database" class="w-3.5 h-3.5"></i> Load Sample Data
+                </button>
+            </div>
         </div>
     </footer>
 
-    <!-- ==================== MODAL: ADD / EDIT ENTRY ==================== -->
+    <!-- ==================== MODAL: AUTH & CLOUD SYNC ==================== -->
+    <div id="auth-modal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="animate-modal bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <!-- Header -->
+            <div class="px-6 pt-6 pb-4 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/25">
+                        <i data-lucide="cloud" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base font-bold leading-tight">Cloud Sync & Account</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Sync across iPhone & Laptop</p>
+                    </div>
+                </div>
+                <button onclick="closeAuthModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Signed-In View -->
+            <div id="auth-signed-in-view" class="hidden px-6 pb-6 space-y-4">
+                <div class="p-4 rounded-2xl bg-emerald-50/80 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/25 flex items-center gap-3">
+                    <div id="auth-user-avatar" class="w-11 h-11 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center shrink-0">U</div>
+                    <div class="min-w-0 flex-1">
+                        <p id="auth-user-name" class="text-sm font-bold truncate">Signed In User</p>
+                        <p id="auth-user-email" class="text-xs text-slate-600 dark:text-slate-400 truncate">email@example.com</p>
+                        <p class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5 flex items-center gap-1">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> Real-time Firestore Sync Active
+                        </p>
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <button id="modal-upload-local-btn" onclick="uploadLocalToCloud()" class="hidden w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors">
+                        <i data-lucide="upload-cloud" class="w-4 h-4"></i> Upload Local Data to Cloud
+                    </button>
+                    <button onclick="handleSignOut()" class="w-full py-2.5 rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 text-sm font-semibold flex items-center justify-center gap-2 transition-colors">
+                        <i data-lucide="log-out" class="w-4 h-4"></i> Sign Out
+                    </button>
+                </div>
+            </div>
+
+            <!-- Signed-Out View -->
+            <div id="auth-signed-out-view" class="px-6 pb-6 space-y-4">
+                <!-- Toggle Sign In / Sign Up -->
+                <div class="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                    <button type="button" id="tab-signin" onclick="setAuthMode('signin')" class="py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm transition-all">Sign In</button>
+                    <button type="button" id="tab-signup" onclick="setAuthMode('signup')" class="py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 transition-all">Create Account</button>
+                </div>
+
+                <form id="auth-form" class="space-y-3">
+                    <div>
+                        <label for="auth-email" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Email Address</label>
+                        <input id="auth-email" type="email" required placeholder="you@example.com" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label for="auth-password" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Password</label>
+                        <input id="auth-password" type="password" required minlength="6" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <p id="auth-error" class="hidden text-xs text-rose-600 dark:text-rose-400 font-medium"></p>
+                    <button id="auth-submit-btn" type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md shadow-indigo-500/25 transition-all">
+                        Sign In with Email
+                    </button>
+                </form>
+
+                <div class="relative flex items-center py-1">
+                    <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
+                    <span class="shrink mx-3 text-[11px] text-slate-400 font-medium uppercase">or</span>
+                    <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
+                </div>
+
+                <button type="button" onclick="handleGoogleSignIn()" class="w-full py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-sm font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+                    Continue with Google
+                </button>
+
+                <button type="button" onclick="continueOffline()" class="w-full py-2 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors">
+                    Continue Offline (Local Only)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: ADD / EDIT DEBT ==================== -->
     <div id="debt-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm p-0 sm:p-4">
         <div class="animate-modal bg-white dark:bg-slate-900 w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[92vh] flex flex-col">
             <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <h2 id="debt-modal-title" class="text-base font-bold">Add New Entry</h2>
+                <h2 id="debt-modal-title" class="text-base font-bold">Add New Debt</h2>
                 <button onclick="closeDebtModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
@@ -239,7 +349,6 @@
             <form id="debt-form" class="p-5 space-y-4 overflow-y-auto flex-1">
                 <input type="hidden" id="debt-id">
 
-                <!-- Type Toggle -->
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Transaction Type</label>
                     <div class="grid grid-cols-2 gap-2">
@@ -258,7 +367,6 @@
                     </div>
                 </div>
 
-                <!-- Name & Phone -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label for="debt-name" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Person Name *</label>
@@ -270,7 +378,6 @@
                     </div>
                 </div>
 
-                <!-- Principal, Given/Received Date & Optional Anchor Day -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label for="debt-principal" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Principal (₹) *</label>
@@ -281,12 +388,11 @@
                         <input id="debt-date" type="date" required oninput="syncAnchorDayFromDate(); updateDebtPreview()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     </div>
                     <div>
-                        <label for="debt-anchor-day" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Anchor Day (1–31)</label>
+                        <label for="debt-anchor-day" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Happening Day (1–31)</label>
                         <input id="debt-anchor-day" type="number" min="1" max="31" required placeholder="24" oninput="updateDebtPreview()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     </div>
                 </div>
 
-                <!-- Interest Type & Rate -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label for="debt-interest-type" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Interest Type</label>
@@ -303,15 +409,13 @@
                     </div>
                 </div>
 
-                <!-- Notes -->
                 <div>
                     <label for="debt-notes" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Notes / Payment Mode</label>
                     <input id="debt-notes" type="text" placeholder="e.g., UPI • Personal emergency" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 </div>
 
-                <!-- Live Calculation Preview -->
                 <div class="p-3.5 rounded-xl bg-indigo-50/80 dark:bg-indigo-500/10 border border-indigo-200/70 dark:border-indigo-500/25 space-y-1.5">
-                    <p id="preview-rule" class="text-[11px] font-bold text-indigo-700 dark:text-indigo-300">Anchor Rule: Every month on or after the 24th</p>
+                    <p id="preview-rule" class="text-[11px] font-bold text-indigo-700 dark:text-indigo-300">Happening Rule: Every month on or after the 24th</p>
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs text-slate-700 dark:text-slate-300">
                         <span id="preview-months">Counted: 0 mos</span>
                         <span id="preview-interest">Interest: ₹0</span>
@@ -321,12 +425,8 @@
                 </div>
 
                 <div class="flex gap-2.5 pt-1">
-                    <button type="button" onclick="closeDebtModal()" class="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-                        Cancel
-                    </button>
-                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md shadow-indigo-500/25 transition-all active:scale-95">
-                        Save Entry
-                    </button>
+                    <button type="button" onclick="closeDebtModal()" class="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Cancel</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md shadow-indigo-500/25 transition-all active:scale-95">Save Entry</button>
                 </div>
             </form>
         </div>
@@ -439,12 +539,61 @@
         </div>
     </div>
 
-    <script>
+    <!-- ==================== FIREBASE v10 MODULAR SDK + APP LOGIC ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import {
+            getAuth,
+            onAuthStateChanged,
+            signInWithEmailAndPassword,
+            createUserWithEmailAndPassword,
+            GoogleAuthProvider,
+            signInWithPopup,
+            signOut
+        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import {
+            getFirestore,
+            collection,
+            doc,
+            setDoc,
+            deleteDoc,
+            onSnapshot,
+            writeBatch
+        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        // Exact Firebase configuration provided by user
+        const firebaseConfig = {
+            apiKey: "AIzaSyDW5AMdapHUarDJnb5UGPoK42VKFwS5Fyg",
+            authDomain: "budget-manager-app-534da.firebaseapp.com",
+            projectId: "budget-manager-app-534da",
+            storageBucket: "budget-manager-app-534da.firebasestorage.app",
+            messagingSenderId: "869556991029",
+            appId: "1:869556991029:web:ffbc25892026689ee6ed7c",
+            measurementId: "G-R2DX3XM4RQ"
+        };
+
+        const fbApp = initializeApp(firebaseConfig);
+        const auth = getAuth(fbApp);
+        const db = getFirestore(fbApp);
+        const googleProvider = new GoogleAuthProvider();
+
         /* ==================== CONSTANTS & STATE ==================== */
         const DEFAULT_TODAY = '2026-12-20';
-        const STORAGE_KEY = 'debt_manager_anchor_v1';
+        const STORAGE_DEBTS_KEY = 'budget_manager_debts_v2';
+        const STORAGE_TX_KEY = 'budget_manager_tx_v2';
+        const STORAGE_OFFLINE_CHOICE = 'budget_manager_offline_pref';
+
+        let currentUser = null;
+        let unsubDebts = null;
+        let unsubTx = null;
+        let authMode = 'signin';
+        let syncState = 'offline'; // 'offline' | 'syncing' | 'synced'
 
         let debts = [];
+        let transactions = [];
+        let localSnapshotDebts = [];
+        let localSnapshotTx = [];
+
         let activeFilter = 'all';
         let expandedIds = new Set(['d-ramesh']);
         let pendingDeleteId = null;
@@ -452,8 +601,7 @@
 
         /* ==================== DATE & FORMATTING HELPERS ==================== */
         function formatINR(amount) {
-            const num = Math.round(Number(amount) || 0);
-            return '₹' + num.toLocaleString('en-IN');
+            return '₹' + Math.round(Number(amount) || 0).toLocaleString('en-IN');
         }
 
         function ordinalSuffix(day) {
@@ -471,9 +619,7 @@
 
         function toISODate(year, monthIndex, day) {
             const clampedDay = Math.min(day, daysInMonth(year, monthIndex));
-            const mo = String(monthIndex + 1).padStart(2, '0');
-            const da = String(clampedDay).padStart(2, '0');
-            return `${year}-${mo}-${da}`;
+            return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
         }
 
         function parseLocalDate(iso) {
@@ -492,43 +638,42 @@
         }
 
         function getDayFromISO(iso) {
-            if (!iso) return 1;
-            return Number(iso.split('-')[2]) || 1;
+            return Number((iso || '').split('-')[2]) || 1;
         }
 
         function formatDateShort(iso) {
             if (!iso) return '-';
-            const d = parseLocalDate(iso);
-            return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+            return parseLocalDate(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
         }
 
         function getInitials(name) {
             return (name || '?').trim().split(/\s+/).slice(0, 2).map(s => s[0].toUpperCase()).join('');
         }
 
-        /* ==================== DATE SIMULATOR CONTROLS ==================== */
-        function setAsOfDate(iso) {
-            asOfDateISO = iso || DEFAULT_TODAY;
-            document.getElementById('as-of-date').value = asOfDateISO;
-            renderAll();
-            updateDebtPreview();
+        /* ==================== LOCAL STORAGE MIRROR ==================== */
+        function readLocalBackup() {
+            try {
+                const rawD = localStorage.getItem(STORAGE_DEBTS_KEY);
+                const rawT = localStorage.getItem(STORAGE_TX_KEY);
+                return {
+                    debts: rawD ? JSON.parse(rawD) : [],
+                    tx: rawT ? JSON.parse(rawT) : []
+                };
+            } catch (e) {
+                return { debts: [], tx: [] };
+            }
         }
 
-        function handleAsOfChange() {
-            setAsOfDate(document.getElementById('as-of-date').value);
+        function writeLocalBackup() {
+            try {
+                localStorage.setItem(STORAGE_DEBTS_KEY, JSON.stringify(debts));
+                localStorage.setItem(STORAGE_TX_KEY, JSON.stringify(transactions));
+            } catch (e) {
+                // Ignore storage quota errors
+            }
         }
 
-        function shiftAsOfDays(days) {
-            setAsOfDate(addDaysISO(asOfDateISO, days));
-        }
-
-        function resetAsOfToday() {
-            setAsOfDate(DEFAULT_TODAY);
-            showToast(`Reset to Today (${formatDateShort(DEFAULT_TODAY)})`);
-        }
-
-        /* ==================== SAMPLE DATA & PERSISTENCE ==================== */
-        function getDemoData() {
+        function getSampleDebts() {
             return [
                 {
                     id: 'd-ramesh',
@@ -547,7 +692,7 @@
                     status: 'active',
                     settledDate: null,
                     notes: 'UPI • Personal emergency',
-                    transactions: []
+                    updatedAt: Date.now()
                 },
                 {
                     id: 'd-kiran',
@@ -566,7 +711,7 @@
                     status: 'active',
                     settledDate: null,
                     notes: 'Bank • Home renovation',
-                    transactions: []
+                    updatedAt: Date.now()
                 },
                 {
                     id: 'd-suresh',
@@ -585,48 +730,266 @@
                     status: 'active',
                     settledDate: null,
                     notes: 'Cash • Short-term support',
-                    transactions: []
+                    updatedAt: Date.now()
                 }
             ];
         }
 
-        function loadState() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (raw) {
-                    debts = JSON.parse(raw);
+        /* ==================== SYNC STATUS & UPLOAD BANNER ==================== */
+        function updateSyncUI() {
+            const dot = document.getElementById('sync-dot');
+            const dotMob = document.getElementById('sync-dot-mobile');
+            const label = document.getElementById('sync-label');
+            const inlineLabel = document.getElementById('account-inline-label');
+
+            if (!currentUser) {
+                dot.className = dotMob.className = 'w-2 h-2 rounded-full bg-slate-400';
+                if (dotMob.classList.contains('absolute')) dotMob.className += ' absolute top-1.5 right-1.5 ring-2 ring-white dark:ring-slate-800';
+                label.textContent = 'Offline (Local)';
+                inlineLabel.textContent = 'Local-only mode · Sign in to sync';
+            } else if (syncState === 'syncing') {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+                dotMob.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse absolute top-1.5 right-1.5 ring-2 ring-white dark:ring-slate-800';
+                label.textContent = 'Syncing...';
+                inlineLabel.textContent = `Syncing ${currentUser.displayName || currentUser.email}`;
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                dotMob.className = 'w-2 h-2 rounded-full bg-emerald-500 absolute top-1.5 right-1.5 ring-2 ring-white dark:ring-slate-800';
+                const shortName = currentUser.displayName ? currentUser.displayName.split(' ')[0] : (currentUser.email || '').split('@')[0];
+                label.textContent = `Cloud Synced · ${shortName}`;
+                inlineLabel.textContent = `Synced: ${currentUser.email || currentUser.displayName}`;
+            }
+
+            // Auth modal view switch
+            const inView = document.getElementById('auth-signed-in-view');
+            const outView = document.getElementById('auth-signed-out-view');
+            if (currentUser) {
+                inView.classList.remove('hidden');
+                outView.classList.add('hidden');
+                document.getElementById('auth-user-name').textContent = currentUser.displayName || 'Signed In User';
+                document.getElementById('auth-user-email').textContent = currentUser.email || '';
+                document.getElementById('auth-user-avatar').textContent = getInitials(currentUser.displayName || currentUser.email || 'U');
+            } else {
+                inView.classList.add('hidden');
+                outView.classList.remove('hidden');
+            }
+
+            checkLocalUploadBanner();
+        }
+
+        function checkLocalUploadBanner() {
+            const banner = document.getElementById('upload-local-banner');
+            const modalBtn = document.getElementById('modal-upload-local-btn');
+            if (!currentUser) {
+                banner.classList.add('hidden');
+                modalBtn.classList.add('hidden');
+                return;
+            }
+            const cloudIds = new Set(debts.map(d => d.id));
+            const unsyncedDebts = localSnapshotDebts.filter(d => !cloudIds.has(d.id));
+            if (unsyncedDebts.length > 0) {
+                document.getElementById('upload-local-text').textContent =
+                    `Found ${unsyncedDebts.length} local entr${unsyncedDebts.length === 1 ? 'y' : 'ies'} not yet in your cloud account.`;
+                banner.classList.remove('hidden');
+                modalBtn.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+                modalBtn.classList.add('hidden');
+            }
+        }
+
+        /* ==================== FIREBASE AUTH & FIRESTORE SYNC ==================== */
+        function detachCloudListeners() {
+            if (unsubDebts) { unsubDebts(); unsubDebts = null; }
+            if (unsubTx) { unsubTx(); unsubTx = null; }
+        }
+
+        function attachCloudListeners(uid) {
+            detachCloudListeners();
+            syncState = 'syncing';
+            updateSyncUI();
+
+            const debtsRef = collection(db, 'users', uid, 'debts');
+            const txRef = collection(db, 'users', uid, 'debt_transactions');
+
+            unsubDebts = onSnapshot(debtsRef, (snap) => {
+                debts = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+                syncState = 'synced';
+                writeLocalBackup();
+                updateSyncUI();
+                renderAll();
+            }, (err) => {
+                console.error('Firestore debts listener error:', err);
+                syncState = 'offline';
+                updateSyncUI();
+                showToast('Cloud sync error: check Firestore rules', 'error');
+            });
+
+            unsubTx = onSnapshot(txRef, (snap) => {
+                transactions = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+                writeLocalBackup();
+                renderDebtList();
+                lucide.createIcons();
+            }, (err) => {
+                console.error('Firestore tx listener error:', err);
+            });
+        }
+
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            if (user) {
+                const backup = readLocalBackup();
+                localSnapshotDebts = backup.debts;
+                localSnapshotTx = backup.tx;
+                attachCloudListeners(user.uid);
+                closeAuthModal();
+            } else {
+                detachCloudListeners();
+                syncState = 'offline';
+                const backup = readLocalBackup();
+                if (backup.debts.length > 0) {
+                    debts = backup.debts;
+                    transactions = backup.tx;
                 } else {
-                    debts = getDemoData();
-                    saveState();
+                    debts = getSampleDebts();
+                    transactions = [];
+                    writeLocalBackup();
                 }
-            } catch (e) {
-                debts = getDemoData();
+                updateSyncUI();
+                renderAll();
             }
-        }
+        });
 
-        function saveState() {
+        async function uploadLocalToCloud() {
+            if (!currentUser) return;
+            const cloudIds = new Set(debts.map(d => d.id));
+            const toUploadDebts = localSnapshotDebts.filter(d => !cloudIds.has(d.id));
+            const cloudTxIds = new Set(transactions.map(t => t.id));
+            const toUploadTx = localSnapshotTx.filter(t => !cloudTxIds.has(t.id));
+
+            if (toUploadDebts.length === 0 && toUploadTx.length === 0) {
+                showToast('All local data is already in the cloud');
+                return;
+            }
+
             try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(debts));
-            } catch (e) {
-                showToast('Could not save to local storage', 'error');
+                syncState = 'syncing';
+                updateSyncUI();
+                const batch = writeBatch(db);
+                toUploadDebts.forEach(d => {
+                    batch.set(doc(db, 'users', currentUser.uid, 'debts', d.id), d);
+                });
+                toUploadTx.forEach(t => {
+                    batch.set(doc(db, 'users', currentUser.uid, 'debt_transactions', t.id), t);
+                });
+                await batch.commit();
+                localSnapshotDebts = [];
+                localSnapshotTx = [];
+                showToast(`Uploaded ${toUploadDebts.length} entries to cloud!`);
+                checkLocalUploadBanner();
+            } catch (err) {
+                console.error(err);
+                showToast('Upload failed: ' + err.message, 'error');
             }
         }
 
-        function resetDemoData() {
-            debts = getDemoData();
-            expandedIds = new Set(['d-ramesh']);
-            saveState();
-            setAsOfDate(DEFAULT_TODAY);
-            showToast('Demo data restored');
+        /* ==================== AUTH MODAL HANDLERS ==================== */
+        function openAuthModal() {
+            document.getElementById('auth-error').classList.add('hidden');
+            const m = document.getElementById('auth-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+            updateSyncUI();
         }
 
-        /* ==================== ANCHOR DATE INTEREST ENGINE ==================== */
-        /**
-         * Given Date / Received Date Anchor Rule:
-         * - Finds every monthly occurrence of `anchorDay` (clamped for shorter months like Feb)
-         *   strictly AFTER `fromISO` and ON OR BEFORE `toISO`.
-         * - Returns crossed dates (counted months) and the next pending date after `toISO`.
-         */
+        function closeAuthModal() {
+            const m = document.getElementById('auth-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function continueOffline() {
+            localStorage.setItem(STORAGE_OFFLINE_CHOICE, '1');
+            closeAuthModal();
+            showToast('Using offline local storage mode');
+        }
+
+        function setAuthMode(mode) {
+            authMode = mode;
+            const inTab = document.getElementById('tab-signin');
+            const upTab = document.getElementById('tab-signup');
+            const btn = document.getElementById('auth-submit-btn');
+            if (mode === 'signin') {
+                inTab.className = 'py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm transition-all';
+                upTab.className = 'py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 transition-all';
+                btn.textContent = 'Sign In with Email';
+            } else {
+                upTab.className = 'py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm transition-all';
+                inTab.className = 'py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 transition-all';
+                btn.textContent = 'Create Account';
+            }
+        }
+
+        document.getElementById('auth-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('auth-email').value.trim();
+            const password = document.getElementById('auth-password').value;
+            const errEl = document.getElementById('auth-error');
+            errEl.classList.add('hidden');
+
+            try {
+                if (authMode === 'signin') {
+                    await signInWithEmailAndPassword(auth, email, password);
+                    showToast('Signed in successfully');
+                } else {
+                    await createUserWithEmailAndPassword(auth, email, password);
+                    showToast('Account created & signed in');
+                }
+            } catch (err) {
+                errEl.textContent = err.message.replace('Firebase: ', '');
+                errEl.classList.remove('hidden');
+            }
+        });
+
+        async function handleGoogleSignIn() {
+            const errEl = document.getElementById('auth-error');
+            errEl.classList.add('hidden');
+            try {
+                await signInWithPopup(auth, googleProvider);
+                showToast('Signed in with Google');
+            } catch (err) {
+                errEl.textContent = err.message.replace('Firebase: ', '');
+                errEl.classList.remove('hidden');
+            }
+        }
+
+        async function handleSignOut() {
+            try {
+                await signOut(auth);
+                showToast('Signed out');
+                closeAuthModal();
+            } catch (err) {
+                showToast('Sign out failed', 'error');
+            }
+        }
+
+        /* ==================== DATE SIMULATOR ==================== */
+        function setAsOfDate(iso) {
+            asOfDateISO = iso || DEFAULT_TODAY;
+            document.getElementById('as-of-date').value = asOfDateISO;
+            renderAll();
+            updateDebtPreview();
+        }
+        function handleAsOfChange() { setAsOfDate(document.getElementById('as-of-date').value); }
+        function shiftAsOfDays(days) { setAsOfDate(addDaysISO(asOfDateISO, days)); }
+        function resetAsOfToday() {
+            setAsOfDate(DEFAULT_TODAY);
+            showToast(`Reset to Today (${formatDateShort(DEFAULT_TODAY)})`);
+        }
+
+        /* ==================== HAPPENING DATE ANCHOR ENGINE ==================== */
         function getAnchorDatesInfo(fromISO, toISO, anchorDay) {
             const start = parseLocalDate(fromISO);
             const hDay = Math.min(31, Math.max(1, Number(anchorDay) || start.getDate()));
@@ -634,7 +997,6 @@
 
             let year = start.getFullYear();
             let month = start.getMonth();
-
             let candidateISO = toISODate(year, month, hDay);
             if (candidateISO <= fromISO) {
                 month += 1;
@@ -665,14 +1027,10 @@
             if (toISO <= fromISO || principal <= 0 || interestType === 'none' || !ratePerMonth || info.monthsCrossed === 0) {
                 return { interest: 0, ...info };
             }
-
             const r = ratePerMonth / 100;
-            let interest = 0;
-            if (interestType === 'compound') {
-                interest = principal * (Math.pow(1 + r, info.monthsCrossed) - 1);
-            } else {
-                interest = principal * r * info.monthsCrossed;
-            }
+            const interest = interestType === 'compound'
+                ? principal * (Math.pow(1 + r, info.monthsCrossed) - 1)
+                : principal * r * info.monthsCrossed;
             return { interest: Math.round(interest), ...info };
         }
 
@@ -680,19 +1038,11 @@
             const anchorDay = debt.anchorDay || getDayFromISO(debt.startDate);
             if (debt.status === 'settled') {
                 return {
-                    remainingPrincipal: 0,
-                    accruedInterest: 0,
-                    totalDue: 0,
-                    monthlyInterest: 0,
-                    anchorDay,
-                    monthsCrossed: 0,
-                    crossedDates: [],
-                    nextISO: null,
-                    daysUntilNext: null,
+                    remainingPrincipal: 0, accruedInterest: 0, totalDue: 0, monthlyInterest: 0,
+                    anchorDay, monthsCrossed: 0, crossedDates: [], nextISO: null, daysUntilNext: null,
                     statusLabel: 'Settled'
                 };
             }
-
             const calcFrom = debt.interestCalcStartDate || debt.startDate;
             const res = calculateInterest(debt.remainingPrincipal, debt.ratePerMonth, debt.interestType, calcFrom, targetISO, anchorDay);
             const accruedInterest = Math.max(0, Math.round((debt.lockedInterest || 0) + res.interest - (debt.interestPaid || 0)));
@@ -700,23 +1050,15 @@
             const monthlyInterest = debt.interestType === 'none' ? 0 : Math.round(debt.remainingPrincipal * (debt.ratePerMonth / 100));
 
             let statusLabel = 'Active';
-            if (res.crossedDates.includes(targetISO)) {
-                statusLabel = 'Due Today';
-            } else if (res.daysUntilNext >= 0 && res.daysUntilNext <= 5) {
-                statusLabel = 'Due Soon';
-            }
+            if (res.crossedDates.includes(targetISO)) statusLabel = 'Due Today';
+            else if (res.daysUntilNext >= 0 && res.daysUntilNext <= 5) statusLabel = 'Due Soon';
 
             return {
                 remainingPrincipal: Math.round(debt.remainingPrincipal),
-                accruedInterest,
-                totalDue,
-                monthlyInterest,
-                anchorDay: res.anchorDay,
-                monthsCrossed: res.monthsCrossed,
-                crossedDates: res.crossedDates,
-                nextISO: res.nextISO,
-                daysUntilNext: res.daysUntilNext,
-                statusLabel
+                accruedInterest, totalDue, monthlyInterest,
+                anchorDay: res.anchorDay, monthsCrossed: res.monthsCrossed,
+                crossedDates: res.crossedDates, nextISO: res.nextISO,
+                daysUntilNext: res.daysUntilNext, statusLabel
             };
         }
 
@@ -728,30 +1070,19 @@
         }
 
         function renderKPIs() {
-            let toReceive = 0;
-            let toPay = 0;
-            let monthlyIn = 0;
-            let monthlyOut = 0;
-
+            let toReceive = 0, toPay = 0, monthlyIn = 0, monthlyOut = 0;
             debts.forEach(d => {
                 if (d.status === 'settled') return;
                 const m = getDebtMetrics(d);
-                if (d.type === 'lent') {
-                    toReceive += m.totalDue;
-                    monthlyIn += m.monthlyInterest;
-                } else {
-                    toPay += m.totalDue;
-                    monthlyOut += m.monthlyInterest;
-                }
+                if (d.type === 'lent') { toReceive += m.totalDue; monthlyIn += m.monthlyInterest; }
+                else { toPay += m.totalDue; monthlyOut += m.monthlyInterest; }
             });
-
             const net = toReceive - toPay;
             document.getElementById('kpi-receive').textContent = formatINR(toReceive);
             document.getElementById('kpi-pay').textContent = formatINR(toPay);
             const netEl = document.getElementById('kpi-net');
             netEl.textContent = (net > 0 ? '+' : '') + formatINR(net);
             netEl.className = 'text-2xl font-extrabold tracking-tight ' + (net >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400');
-
             document.getElementById('interest-flow-in').textContent = `+${formatINR(monthlyIn)}/mo incoming`;
             document.getElementById('interest-flow-out').textContent = `-${formatINR(monthlyOut)}/mo outgoing`;
         }
@@ -764,22 +1095,23 @@
                 if (activeFilter === 'lent' && (d.type !== 'lent' || d.status === 'settled')) return false;
                 if (activeFilter === 'borrowed' && (d.type !== 'borrowed' || d.status === 'settled')) return false;
                 if (activeFilter === 'settled' && d.status !== 'settled') return false;
-                if (q) {
-                    const matchName = (d.personName || '').toLowerCase().includes(q);
-                    const matchNotes = (d.notes || '').toLowerCase().includes(q);
-                    if (!matchName && !matchNotes) return false;
-                }
+                if (q && !(d.personName || '').toLowerCase().includes(q) && !(d.notes || '').toLowerCase().includes(q)) return false;
                 return true;
             });
 
             if (filtered.length === 0) {
                 container.innerHTML = `
-                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
-                        <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center space-y-3">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
                             <i data-lucide="inbox" class="w-6 h-6"></i>
                         </div>
-                        <p class="font-semibold text-sm text-slate-700 dark:text-slate-300">No matching records found</p>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Tap "+ Add Entry" to record a lending or borrowing transaction.</p>
+                        <div>
+                            <p class="font-semibold text-sm text-slate-700 dark:text-slate-300">No debts found</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Add a new entry or load the sample data to get started.</p>
+                        </div>
+                        <button onclick="loadSampleData()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-semibold hover:bg-indigo-100 transition-colors">
+                            <i data-lucide="database" class="w-3.5 h-3.5"></i> Load Sample Data
+                        </button>
                     </div>
                 `;
                 return;
@@ -791,12 +1123,11 @@
                 const isSettled = d.status === 'settled';
                 const isExpanded = expandedIds.has(d.id);
                 const dateLabelPrefix = isLent ? 'Given' : 'Received';
+                const debtTxs = transactions.filter(t => t.debtId === d.id);
 
-                const avatarBg = isSettled
-                    ? 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
-                    : isLent
-                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400'
-                        : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400';
+                const avatarBg = isSettled ? 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                    : isLent ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400'
+                    : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400';
 
                 const typeBadge = isLent
                     ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">Lent</span>`
@@ -810,30 +1141,23 @@
                             ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300">Due Soon</span>`
                             : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-400">Active</span>`;
 
-                const rateMain = d.interestType === 'none' || !d.ratePerMonth ? '0%' : `${d.ratePerMonth}% / mo`;
-                const rateSub = d.interestType === 'none' || !d.ratePerMonth ? 'Interest-free' : `₹${d.ratePerMonth} per ₹100`;
-
-                // Build crossed dates timeline + upcoming pending date
                 const timelineChips = [
                     ...m.crossedDates.map((dt, idx) => `
                         <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold border border-emerald-200/70 dark:border-emerald-500/30">
-                            <span>M${idx + 1}: ${formatDateShort(dt)}</span>
-                            <span>✓</span>
+                            <span>M${idx + 1}: ${formatDateShort(dt)}</span><span>✓</span>
                         </span>
                     `),
                     m.nextISO ? `
                         <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-medium border border-dashed border-slate-300 dark:border-slate-600">
-                            <span>M${m.monthsCrossed + 1}: ${formatDateShort(m.nextISO)}</span>
-                            <span class="text-slate-400">Pending</span>
+                            <span>M${m.monthsCrossed + 1}: ${formatDateShort(m.nextISO)}</span><span class="text-slate-400">Pending</span>
                         </span>
                     ` : ''
                 ].join('');
 
-                const txHtml = (d.transactions && d.transactions.length > 0)
-                    ? d.transactions.map(t => {
+                const txHtml = debtTxs.length > 0
+                    ? debtTxs.map(t => {
                         const catLabel = t.category === 'interest_payment' ? 'Interest Paid'
-                            : t.category === 'principal_payment' ? 'Partial Principal'
-                            : 'Full Settlement';
+                            : t.category === 'principal_payment' ? 'Partial Principal' : 'Full Settlement';
                         return `
                             <div class="flex items-center justify-between py-2 border-b border-slate-200/60 dark:border-slate-700/60 last:border-0 text-xs">
                                 <div>
@@ -850,39 +1174,28 @@
                 return `
                     <article class="animate-fade-in bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
                         <div class="p-4 cursor-pointer select-none" onclick="toggleExpand('${d.id}')">
-                            <!-- Card Header -->
                             <div class="flex items-start justify-between gap-2">
                                 <div class="flex items-center gap-3 min-w-0">
-                                    <div class="w-10 h-10 rounded-full font-bold text-sm flex items-center justify-center shrink-0 ${avatarBg}">
-                                        ${getInitials(d.personName)}
-                                    </div>
+                                    <div class="w-10 h-10 rounded-full font-bold text-sm flex items-center justify-center shrink-0 ${avatarBg}">${getInitials(d.personName)}</div>
                                     <div class="min-w-0">
                                         <div class="flex items-center flex-wrap gap-1.5">
                                             <h3 class="font-bold text-sm sm:text-base truncate">${d.personName}</h3>
-                                            ${typeBadge}
-                                            ${statusBadge}
-                                            ${d.phone ? `<a href="tel:${d.phone}" onclick="event.stopPropagation()" class="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400" title="Call ${d.phone}"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a>` : ''}
+                                            ${typeBadge}${statusBadge}
+                                            ${d.phone ? `<a href="tel:${d.phone}" onclick="event.stopPropagation()" class="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a>` : ''}
                                         </div>
                                         <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                                            <strong>${dateLabelPrefix}: ${formatDateShort(d.startDate)}</strong> · Counts on/after <strong>${ordinalSuffix(m.anchorDay)}</strong> each month
+                                            <strong>${dateLabelPrefix}: ${formatDateShort(d.startDate)}</strong> · Happening Day: <strong>${ordinalSuffix(m.anchorDay)}</strong>
                                         </p>
                                     </div>
                                 </div>
 
                                 <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
-                                    <button onclick="openDebtModal('${d.id}')" title="Edit" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition-colors">
-                                        <i data-lucide="pencil" class="w-4 h-4"></i>
-                                    </button>
-                                    <button onclick="askDelete('${d.id}', '${d.personName.replace(/'/g, "\\'")}')" title="Delete" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors">
-                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                    </button>
-                                    <button onclick="toggleExpand('${d.id}')" class="p-1.5 rounded-lg text-slate-400">
-                                        <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4"></i>
-                                    </button>
+                                    <button onclick="openDebtModal('${d.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-500/10"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                                    <button onclick="askDelete('${d.id}', '${(d.personName || '').replace(/'/g, "\\'")}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                                    <button onclick="toggleExpand('${d.id}')" class="p-1.5 rounded-lg text-slate-400"><i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4"></i></button>
                                 </div>
                             </div>
 
-                            <!-- Numbers Row (5 columns on sm+, 3+2 clean grid on mobile) -->
                             <div class="grid grid-cols-3 sm:grid-cols-5 gap-3 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 text-left">
                                 <div>
                                     <p class="text-[10px] font-medium text-slate-400 uppercase tracking-wider">Principal</p>
@@ -890,8 +1203,8 @@
                                 </div>
                                 <div>
                                     <p class="text-[10px] font-medium text-slate-400 uppercase tracking-wider">Rate</p>
-                                    <p class="text-xs sm:text-sm font-bold mt-0.5">${rateMain}</p>
-                                    <p class="text-[10px] text-slate-400">${rateSub}</p>
+                                    <p class="text-xs sm:text-sm font-bold mt-0.5">${d.interestType === 'none' || !d.ratePerMonth ? '0%' : d.ratePerMonth + '% / mo'}</p>
+                                    <p class="text-[10px] text-slate-400">${d.interestType === 'none' || !d.ratePerMonth ? 'Interest-free' : '₹' + d.ratePerMonth + ' / ₹100'}</p>
                                 </div>
                                 <div>
                                     <p class="text-[10px] font-medium text-slate-400 uppercase tracking-wider">Months Counted</p>
@@ -907,7 +1220,6 @@
                                 </div>
                             </div>
 
-                            <!-- Next Milestone Countdown Strip -->
                             ${!isSettled && m.nextISO ? `
                                 <div class="mt-3 px-3 py-2 rounded-xl bg-indigo-50/60 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                                     <span class="text-indigo-900 dark:text-indigo-200 font-medium">
@@ -918,7 +1230,6 @@
                                 </div>
                             ` : ''}
 
-                            <!-- Quick Action Buttons -->
                             ${!isSettled ? `
                                 <div class="flex items-center gap-2 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80" onclick="event.stopPropagation()">
                                     <button onclick="openPaymentModal('${d.id}')" class="flex-1 py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
@@ -931,7 +1242,6 @@
                             ` : ''}
                         </div>
 
-                        <!-- Expanded Section: Crossed Monthly Dates Timeline + History -->
                         ${isExpanded ? `
                             <div class="px-4 pb-4 pt-3 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 space-y-3">
                                 ${!isSettled ? `
@@ -939,19 +1249,15 @@
                                         <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
                                             Crossed Monthly Dates Timeline (${m.monthsCrossed} Counted · As of ${formatDateShort(asOfDateISO)})
                                         </p>
-                                        <div class="flex flex-wrap gap-1.5">
-                                            ${timelineChips}
-                                        </div>
+                                        <div class="flex flex-wrap gap-1.5">${timelineChips}</div>
                                     </div>
                                 ` : ''}
-
                                 <div class="pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-2 text-xs">
                                     <span class="text-slate-500 dark:text-slate-400"><strong>Notes:</strong> ${d.notes || '-'}</span>
                                     <span class="text-slate-500 dark:text-slate-400"><strong>Monthly Interest:</strong> ${formatINR(m.monthlyInterest)}/mo</span>
                                 </div>
-
                                 <div class="pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
-                                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Transaction / Payment History</p>
+                                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Payment History</p>
                                     ${txHtml}
                                 </div>
                             </div>
@@ -962,10 +1268,78 @@
         }
 
         function toggleExpand(id) {
-            if (expandedIds.has(id)) expandedIds.delete(id);
-            else expandedIds.add(id);
+            if (expandedIds.has(id)) expandedIds.delete(id); else expandedIds.add(id);
             renderDebtList();
             lucide.createIcons();
+        }
+
+        /* ==================== CRUD OPERATIONS (FIRESTORE + LOCAL MIRROR) ==================== */
+        async function saveDebtRecord(record) {
+            record.updatedAt = Date.now();
+            if (currentUser) {
+                syncState = 'syncing'; updateSyncUI();
+                try {
+                    await setDoc(doc(db, 'users', currentUser.uid, 'debts', record.id), record);
+                    showToast(`Saved ${record.personName} to cloud`);
+                } catch (err) {
+                    showToast('Cloud save failed: ' + err.message, 'error');
+                }
+            } else {
+                const idx = debts.findIndex(x => x.id === record.id);
+                if (idx !== -1) debts[idx] = record; else debts.unshift(record);
+                writeLocalBackup();
+                renderAll();
+                showToast(`Saved ${record.personName} locally`);
+            }
+        }
+
+        async function saveTransactionRecord(tx) {
+            if (currentUser) {
+                try {
+                    await setDoc(doc(db, 'users', currentUser.uid, 'debt_transactions', tx.id), tx);
+                } catch (err) {
+                    showToast('Failed to save payment: ' + err.message, 'error');
+                }
+            } else {
+                transactions.unshift(tx);
+                writeLocalBackup();
+            }
+        }
+
+        async function deleteDebtRecord(id) {
+            if (currentUser) {
+                syncState = 'syncing'; updateSyncUI();
+                try {
+                    await deleteDoc(doc(db, 'users', currentUser.uid, 'debts', id));
+                    showToast('Deleted from cloud');
+                } catch (err) {
+                    showToast('Delete failed: ' + err.message, 'error');
+                }
+            } else {
+                debts = debts.filter(d => d.id !== id);
+                transactions = transactions.filter(t => t.debtId !== id);
+                writeLocalBackup();
+                renderAll();
+                showToast('Deleted locally');
+            }
+        }
+
+        async function loadSampleData() {
+            const samples = getSampleDebts();
+            if (currentUser) {
+                syncState = 'syncing'; updateSyncUI();
+                const batch = writeBatch(db);
+                samples.forEach(d => batch.set(doc(db, 'users', currentUser.uid, 'debts', d.id), d));
+                await batch.commit();
+                showToast('Sample data loaded to cloud');
+            } else {
+                debts = samples;
+                transactions = [];
+                writeLocalBackup();
+                expandedIds = new Set(['d-ramesh']);
+                renderAll();
+                showToast('Sample data loaded');
+            }
         }
 
         /* ==================== ADD / EDIT MODAL ==================== */
@@ -974,23 +1348,17 @@
             document.getElementById('debt-date-label').textContent = type === 'lent' ? 'Given Date *' : 'Received Date *';
             updateDebtPreview();
         }
-
         function syncAnchorDayFromDate() {
             const val = document.getElementById('debt-date').value;
-            if (val) {
-                document.getElementById('debt-anchor-day').value = getDayFromISO(val);
-            }
+            if (val) document.getElementById('debt-anchor-day').value = getDayFromISO(val);
         }
-
         function openDebtModal(editId = null) {
-            const modal = document.getElementById('debt-modal');
             const form = document.getElementById('debt-form');
             form.reset();
-
             if (editId) {
                 const d = debts.find(x => x.id === editId);
                 if (!d) return;
-                document.getElementById('debt-modal-title').textContent = 'Edit Entry';
+                document.getElementById('debt-modal-title').textContent = 'Edit Debt';
                 document.getElementById('debt-id').value = d.id;
                 document.querySelector(`input[name="debtType"][value="${d.type}"]`).checked = true;
                 document.getElementById('debt-name').value = d.personName;
@@ -1002,7 +1370,7 @@
                 document.getElementById('debt-rate').value = d.ratePerMonth;
                 document.getElementById('debt-notes').value = d.notes || '';
             } else {
-                document.getElementById('debt-modal-title').textContent = 'Add New Entry';
+                document.getElementById('debt-modal-title').textContent = 'Add New Debt';
                 document.getElementById('debt-id').value = '';
                 document.querySelector('input[name="debtType"][value="lent"]').checked = true;
                 document.getElementById('debt-date').value = DEFAULT_TODAY;
@@ -1012,39 +1380,28 @@
             }
             handleTypeToggle();
             handleInterestTypeChange();
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            const modal = document.getElementById('debt-modal');
+            modal.classList.remove('hidden'); modal.classList.add('flex');
         }
-
         function closeDebtModal() {
             const modal = document.getElementById('debt-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            modal.classList.add('hidden'); modal.classList.remove('flex');
         }
-
         function handleInterestTypeChange() {
             const t = document.getElementById('debt-interest-type').value;
             const rateInput = document.getElementById('debt-rate');
-            if (t === 'none') {
-                rateInput.value = 0;
-                rateInput.disabled = true;
-            } else {
-                rateInput.disabled = false;
-                if (!Number(rateInput.value)) rateInput.value = 2;
-            }
+            if (t === 'none') { rateInput.value = 0; rateInput.disabled = true; }
+            else { rateInput.disabled = false; if (!Number(rateInput.value)) rateInput.value = 2; }
             updateDebtPreview();
         }
-
         function updateDebtPreview() {
             const principal = parseFloat(document.getElementById('debt-principal').value) || 0;
             const startDate = document.getElementById('debt-date').value || DEFAULT_TODAY;
             const anchorDay = Math.min(31, Math.max(1, parseInt(document.getElementById('debt-anchor-day').value, 10) || getDayFromISO(startDate)));
             const interestType = document.getElementById('debt-interest-type').value;
             const rate = interestType === 'none' ? 0 : (parseFloat(document.getElementById('debt-rate').value) || 0);
-
             document.getElementById('debt-rate-helper').textContent = interestType === 'none' ? 'Interest-free (0%)' : `₹${rate} per ₹100 / mo`;
-            document.getElementById('preview-rule').textContent = `Anchor Rule: Every month on or after the ${ordinalSuffix(anchorDay)}`;
-
+            document.getElementById('preview-rule').textContent = `Happening Rule: Every month on or after the ${ordinalSuffix(anchorDay)}`;
             const calc = calculateInterest(principal, rate, interestType, startDate, asOfDateISO, anchorDay);
             document.getElementById('preview-months').textContent = `Counted: ${calc.monthsCrossed} mo${calc.monthsCrossed === 1 ? '' : 's'}`;
             document.getElementById('preview-interest').textContent = `Interest: ${formatINR(calc.interest)}`;
@@ -1052,54 +1409,36 @@
             document.getElementById('preview-next').textContent = `Next: ${formatDateShort(calc.nextISO)}`;
         }
 
-        document.getElementById('debt-form').addEventListener('submit', function (e) {
+        document.getElementById('debt-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const id = document.getElementById('debt-id').value;
-            const type = document.querySelector('input[name="debtType"]:checked').value;
-            const personName = document.getElementById('debt-name').value.trim();
-            const phone = document.getElementById('debt-phone').value.trim();
+            const existing = id ? debts.find(x => x.id === id) : null;
             const principal = parseFloat(document.getElementById('debt-principal').value) || 0;
             const startDate = document.getElementById('debt-date').value;
             const anchorDay = Math.min(31, Math.max(1, parseInt(document.getElementById('debt-anchor-day').value, 10) || getDayFromISO(startDate)));
             const interestType = document.getElementById('debt-interest-type').value;
-            const ratePerMonth = interestType === 'none' ? 0 : (parseFloat(document.getElementById('debt-rate').value) || 0);
-            const notes = document.getElementById('debt-notes').value.trim();
 
-            if (id) {
-                const idx = debts.findIndex(x => x.id === id);
-                if (idx !== -1) {
-                    debts[idx] = {
-                        ...debts[idx],
-                        type, personName, phone,
-                        remainingPrincipal: principal,
-                        ratePerMonth, interestType, startDate, anchorDay, notes
-                    };
-                    showToast(`Updated ${personName}`);
-                }
-            } else {
-                const newId = 'd-' + Date.now();
-                debts.unshift({
-                    id: newId,
-                    type, personName, phone,
-                    originalPrincipal: principal,
-                    remainingPrincipal: principal,
-                    ratePerMonth, interestType,
-                    startDate, anchorDay,
-                    interestCalcStartDate: startDate,
-                    lockedInterest: 0,
-                    interestPaid: 0,
-                    status: 'active',
-                    settledDate: null,
-                    notes,
-                    transactions: []
-                });
-                expandedIds.add(newId);
-                showToast(`Added ${personName}`);
-            }
-
-            saveState();
+            const record = {
+                id: id || ('d-' + Date.now()),
+                type: document.querySelector('input[name="debtType"]:checked').value,
+                personName: document.getElementById('debt-name').value.trim(),
+                phone: document.getElementById('debt-phone').value.trim(),
+                originalPrincipal: existing ? existing.originalPrincipal : principal,
+                remainingPrincipal: principal,
+                ratePerMonth: interestType === 'none' ? 0 : (parseFloat(document.getElementById('debt-rate').value) || 0),
+                interestType,
+                startDate,
+                anchorDay,
+                interestCalcStartDate: existing ? (existing.interestCalcStartDate || startDate) : startDate,
+                lockedInterest: existing ? (existing.lockedInterest || 0) : 0,
+                interestPaid: existing ? (existing.interestPaid || 0) : 0,
+                status: existing ? existing.status : 'active',
+                settledDate: existing ? existing.settledDate : null,
+                notes: document.getElementById('debt-notes').value.trim()
+            };
             closeDebtModal();
-            renderAll();
+            expandedIds.add(record.id);
+            await saveDebtRecord(record);
         });
 
         /* ==================== LOG PAYMENT MODAL ==================== */
@@ -1112,202 +1451,143 @@
             document.getElementById('payment-note').value = '';
             document.getElementById('payment-category').value = 'interest_payment';
             updatePaymentSuggestion();
-            const modal = document.getElementById('payment-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            const m = document.getElementById('payment-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
         }
-
         function closePaymentModal() {
-            const modal = document.getElementById('payment-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            const m = document.getElementById('payment-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
         }
-
         function updatePaymentSuggestion() {
-            const id = document.getElementById('payment-debt-id').value;
-            const d = debts.find(x => x.id === id);
+            const d = debts.find(x => x.id === document.getElementById('payment-debt-id').value);
             if (!d) return;
-            const m = getDebtMetrics(d);
+            const met = getDebtMetrics(d);
             const cat = document.getElementById('payment-category').value;
             const amtEl = document.getElementById('payment-amount');
             const helpEl = document.getElementById('payment-helper');
-
             if (cat === 'interest_payment') {
-                amtEl.value = m.accruedInterest > 0 ? m.accruedInterest : m.monthlyInterest;
+                amtEl.value = met.accruedInterest > 0 ? met.accruedInterest : met.monthlyInterest;
                 helpEl.textContent = 'Records an interest payment and lowers accrued interest.';
             } else if (cat === 'principal_payment') {
-                amtEl.value = Math.round(m.remainingPrincipal / 2);
-                helpEl.textContent = 'Locks in accrued interest up to the payment date and calculates future monthly interest only on the remaining principal while keeping the same monthly anchor day.';
+                amtEl.value = Math.round(met.remainingPrincipal / 2);
+                helpEl.textContent = 'Locks accrued interest up to the payment date and lowers principal for future months.';
             } else {
-                amtEl.value = m.totalDue;
-                helpEl.textContent = 'Marks this entry as Settled with ₹0 balance.';
+                amtEl.value = met.totalDue;
+                helpEl.textContent = 'Marks this debt as Settled with ₹0 balance.';
             }
         }
 
-        document.getElementById('payment-form').addEventListener('submit', function (e) {
+        document.getElementById('payment-form').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const id = document.getElementById('payment-debt-id').value;
-            const d = debts.find(x => x.id === id);
+            const debtId = document.getElementById('payment-debt-id').value;
+            const d = debts.find(x => x.id === debtId);
             if (!d) return;
-
             const category = document.getElementById('payment-category').value;
             const amount = parseFloat(document.getElementById('payment-amount').value) || 0;
             const date = document.getElementById('payment-date').value || asOfDateISO;
             const paymentMode = document.getElementById('payment-mode').value;
             const note = document.getElementById('payment-note').value.trim();
 
-            const m = getDebtMetrics(d, date);
+            const met = getDebtMetrics(d, date);
+            const tx = { id: 't-' + Date.now(), debtId, date, amount, category, paymentMode, note };
+            await saveTransactionRecord(tx);
 
-            if (!d.transactions) d.transactions = [];
-            d.transactions.unshift({
-                id: 't-' + Date.now(),
-                date, amount, category, paymentMode, note
-            });
-
+            const updated = { ...d };
             if (category === 'interest_payment') {
-                d.interestPaid = (d.interestPaid || 0) + amount;
+                updated.interestPaid = (updated.interestPaid || 0) + amount;
             } else if (category === 'principal_payment') {
-                d.lockedInterest = m.accruedInterest;
-                d.interestPaid = 0;
-                d.interestCalcStartDate = date;
-                d.remainingPrincipal = Math.max(0, d.remainingPrincipal - amount);
-                if (d.remainingPrincipal === 0 && d.lockedInterest === 0) {
-                    d.status = 'settled';
-                    d.settledDate = date;
+                updated.lockedInterest = met.accruedInterest;
+                updated.interestPaid = 0;
+                updated.interestCalcStartDate = date;
+                updated.remainingPrincipal = Math.max(0, updated.remainingPrincipal - amount);
+                if (updated.remainingPrincipal === 0 && updated.lockedInterest === 0) {
+                    updated.status = 'settled'; updated.settledDate = date;
                 }
-            } else if (category === 'full_settlement') {
-                d.remainingPrincipal = 0;
-                d.lockedInterest = 0;
-                d.status = 'settled';
-                d.settledDate = date;
+            } else {
+                updated.remainingPrincipal = 0; updated.lockedInterest = 0;
+                updated.status = 'settled'; updated.settledDate = date;
             }
-
-            saveState();
             closePaymentModal();
-            expandedIds.add(d.id);
-            renderAll();
-            showToast(`Recorded ${formatINR(amount)} payment`);
+            expandedIds.add(debtId);
+            await saveDebtRecord(updated);
         });
 
-        /* ==================== WHATSAPP MODAL ==================== */
+        /* ==================== WHATSAPP, DELETE, CSV, THEME, TOAST ==================== */
         function openWhatsAppModal(debtId) {
             const d = debts.find(x => x.id === debtId);
             if (!d) return;
             const m = getDebtMetrics(d);
             const dateLabel = d.type === 'lent' ? 'Given Date' : 'Received Date';
-            const rateLine = d.interestType === 'none' || !d.ratePerMonth
-                ? 'Interest-free (0%)'
-                : `${d.ratePerMonth}% / mo (₹${d.ratePerMonth} per ₹100)`;
-
+            const rateLine = d.interestType === 'none' || !d.ratePerMonth ? 'Interest-free (0%)' : `${d.ratePerMonth}% / mo (₹${d.ratePerMonth} per ₹100)`;
             const msg = d.type === 'lent'
-                ? `Hi ${d.personName}, hope you are doing well!\n\nHere is a quick update on the amount:\n• Principal: ${formatINR(m.remainingPrincipal)}\n• ${dateLabel}: ${formatDateShort(d.startDate)}\n• Anchor Day: ${ordinalSuffix(m.anchorDay)} of every month\n• Months Counted (as of ${formatDateShort(asOfDateISO)}): ${m.monthsCrossed}\n• Rate: ${rateLine}\n• Accrued Interest: ${formatINR(m.accruedInterest)}\n• *Total Due: ${formatINR(m.totalDue)}*\n\nLet me know whenever convenient. Thank you!`
-                : `Hi ${d.personName}, hope you are doing well!\n\nQuick summary of the amount I took:\n• Principal: ${formatINR(m.remainingPrincipal)}\n• ${dateLabel}: ${formatDateShort(d.startDate)}\n• Anchor Day: ${ordinalSuffix(m.anchorDay)} of every month\n• Months Counted (as of ${formatDateShort(asOfDateISO)}): ${m.monthsCrossed}\n• Rate: ${rateLine}\n• Accrued Interest: ${formatINR(m.accruedInterest)}\n• *Total Payable: ${formatINR(m.totalDue)}*\n\nPlease confirm if this matches your records. Thank you!`;
-
+                ? `Hi ${d.personName}, hope you are doing well!\n\nHere is a quick update on the amount:\n• Principal: ${formatINR(m.remainingPrincipal)}\n• ${dateLabel}: ${formatDateShort(d.startDate)}\n• Happening Day: ${ordinalSuffix(m.anchorDay)} of every month\n• Months Crossed (as of ${formatDateShort(asOfDateISO)}): ${m.monthsCrossed}\n• Rate: ${rateLine}\n• Accrued Interest: ${formatINR(m.accruedInterest)}\n• *Total Due: ${formatINR(m.totalDue)}*\n\nLet me know whenever convenient. Thank you!`
+                : `Hi ${d.personName}, hope you are doing well!\n\nQuick summary of the amount I took:\n• Principal: ${formatINR(m.remainingPrincipal)}\n• ${dateLabel}: ${formatDateShort(d.startDate)}\n• Happening Day: ${ordinalSuffix(m.anchorDay)} of every month\n• Months Crossed (as of ${formatDateShort(asOfDateISO)}): ${m.monthsCrossed}\n• Rate: ${rateLine}\n• Accrued Interest: ${formatINR(m.accruedInterest)}\n• *Total Payable: ${formatINR(m.totalDue)}*\n\nPlease confirm if this matches your records. Thank you!`;
             document.getElementById('whatsapp-text').value = msg;
-            const cleanPhone = (d.phone || '').replace(/\D/g, '');
-            const waPhone = cleanPhone.length === 10 ? '91' + cleanPhone : cleanPhone;
-            document.getElementById('whatsapp-link').href = `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
-
+            const clean = (d.phone || '').replace(/\D/g, '');
+            const wa = clean.length === 10 ? '91' + clean : clean;
+            document.getElementById('whatsapp-link').href = `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`;
             const modal = document.getElementById('whatsapp-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            modal.classList.remove('hidden'); modal.classList.add('flex');
         }
-
         function closeWhatsAppModal() {
             const modal = document.getElementById('whatsapp-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            modal.classList.add('hidden'); modal.classList.remove('flex');
         }
-
         function copyWhatsAppText() {
             const el = document.getElementById('whatsapp-text');
-            el.select();
-            el.setSelectionRange(0, 99999);
-            try {
-                document.execCommand('copy');
-                showToast('Message copied to clipboard');
-            } catch (e) {
-                showToast('Could not copy text', 'error');
-            }
+            el.select(); el.setSelectionRange(0, 99999);
+            try { document.execCommand('copy'); showToast('Message copied to clipboard'); }
+            catch (e) { showToast('Could not copy text', 'error'); }
         }
-
-        /* ==================== DELETE CONFIRMATION ==================== */
         function askDelete(id, name) {
             pendingDeleteId = id;
-            document.getElementById('confirm-text').textContent = `This will permanently remove ${name}'s record and payment history.`;
-            const modal = document.getElementById('confirm-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            document.getElementById('confirm-text').textContent = `This will permanently remove ${name}'s record.`;
+            const m = document.getElementById('confirm-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
         }
-
         function closeConfirmModal() {
             pendingDeleteId = null;
-            const modal = document.getElementById('confirm-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            const m = document.getElementById('confirm-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
         }
-
-        document.getElementById('confirm-delete-btn').addEventListener('click', () => {
-            if (pendingDeleteId) {
-                debts = debts.filter(d => d.id !== pendingDeleteId);
-                saveState();
-                renderAll();
-                showToast('Record deleted');
-            }
+        document.getElementById('confirm-delete-btn').addEventListener('click', async () => {
+            if (pendingDeleteId) await deleteDebtRecord(pendingDeleteId);
             closeConfirmModal();
         });
-
-        /* ==================== CSV EXPORT, THEME & TOAST ==================== */
         function exportCSV() {
-            const headers = ['Person', 'Phone', 'Type', 'Status', 'Given/Received Date', 'Anchor Day', 'Remaining Principal (INR)', 'Rate (%/mo)', 'Months Counted', 'Accrued Interest (INR)', 'Total Due (INR)', 'Notes'];
+            const headers = ['Person', 'Phone', 'Type', 'Status', 'Start Date', 'Happening Day', 'Remaining Principal (INR)', 'Rate (%/mo)', 'Months Crossed', 'Accrued Interest (INR)', 'Total Due (INR)', 'Notes'];
             const rows = debts.map(d => {
                 const m = getDebtMetrics(d);
-                return [
-                    `"${(d.personName || '').replace(/"/g, '""')}"`,
-                    `"${d.phone || ''}"`,
-                    d.type,
-                    d.status,
-                    d.startDate,
-                    m.anchorDay,
-                    m.remainingPrincipal,
-                    d.ratePerMonth,
-                    m.monthsCrossed,
-                    m.accruedInterest,
-                    m.totalDue,
-                    `"${(d.notes || '').replace(/"/g, '""')}"`
-                ].join(',');
+                return [`"${(d.personName || '').replace(/"/g, '""')}"`, `"${d.phone || ''}"`, d.type, d.status, d.startDate, m.anchorDay, m.remainingPrincipal, d.ratePerMonth, m.monthsCrossed, m.accruedInterest, m.totalDue, `"${(d.notes || '').replace(/"/g, '""')}"`].join(',');
             });
-
-            const csv = [headers.join(','), ...rows].join('\n');
-            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `debt-manager-${asOfDateISO}.csv`;
-            a.click();
+            const a = document.createElement('a'); a.href = url; a.download = `budget-manager-debts-${asOfDateISO}.csv`; a.click();
             URL.revokeObjectURL(url);
             showToast('Exported CSV backup');
         }
-
         function toggleDarkMode() {
             const isDark = document.documentElement.classList.toggle('dark');
             localStorage.setItem('debt_manager_theme', isDark ? 'dark' : 'light');
         }
-
         function showToast(msg, type = 'success') {
             const container = document.getElementById('toast-container');
             const el = document.createElement('div');
-            el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 animate-fade-in ${
-                type === 'error' ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-            }`;
+            el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 animate-fade-in ${type === 'error' ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'}`;
             el.textContent = msg;
             container.appendChild(el);
-            setTimeout(() => {
-                el.style.opacity = '0';
-                el.style.transition = 'opacity 0.2s';
-                setTimeout(() => el.remove(), 200);
-            }, 2400);
+            setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.2s'; setTimeout(() => el.remove(), 200); }, 2500);
         }
+
+        // Expose functions to inline HTML handlers (module scope)
+        Object.assign(window, {
+            openAuthModal, closeAuthModal, continueOffline, setAuthMode, handleGoogleSignIn, handleSignOut, uploadLocalToCloud,
+            setAsOfDate, handleAsOfChange, shiftAsOfDays, resetAsOfToday,
+            toggleExpand, openDebtModal, closeDebtModal, handleTypeToggle, syncAnchorDayFromDate, handleInterestTypeChange, updateDebtPreview,
+            openPaymentModal, closePaymentModal, updatePaymentSuggestion,
+            openWhatsAppModal, closeWhatsAppModal, copyWhatsAppText,
+            askDelete, closeConfirmModal, exportCSV, toggleDarkMode, loadSampleData
+        });
 
         /* ==================== INIT ==================== */
         document.querySelectorAll('.filter-pill').forEach(btn => {
@@ -1321,20 +1601,12 @@
                 lucide.createIcons();
             });
         });
+        document.getElementById('search-input').addEventListener('input', () => { renderDebtList(); lucide.createIcons(); });
 
-        document.getElementById('search-input').addEventListener('input', () => {
-            renderDebtList();
-            lucide.createIcons();
-        });
-
-        window.addEventListener('load', () => {
-            if (localStorage.getItem('debt_manager_theme') === 'dark') {
-                document.documentElement.classList.add('dark');
-            }
-            document.getElementById('as-of-date').value = asOfDateISO;
-            loadState();
-            renderAll();
-        });
+        if (localStorage.getItem('debt_manager_theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+        }
+        document.getElementById('as-of-date').value = asOfDateISO;
     </script>
 </body>
 </html>
