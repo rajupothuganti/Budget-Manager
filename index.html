@@ -95,7 +95,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="font-extrabold text-sm sm:text-base tracking-tight leading-tight truncate">Budget Manager</h1>
-                        <span class="px-1.5 py-0.5 rounded-md bg-white/20 text-white text-[10px] font-bold tracking-wide shrink-0">v1.4</span>
+                        <span class="px-1.5 py-0.5 rounded-md bg-white/20 text-white text-[10px] font-bold tracking-wide shrink-0">v1.4.1</span>
                     </div>
                     <p id="header-subtitle" class="text-[11px] text-indigo-100 font-medium truncate">Home Overview</p>
                 </div>
@@ -521,7 +521,19 @@
 
             <!-- Separate Export / Import -->
             <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm p-5 space-y-4">
-                <h3 class="text-sm font-extrabold flex items-center gap-2"><i data-lucide="database" class="w-4 h-4 text-indigo-600"></i> Separate Export & Import</h3>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm font-extrabold flex items-center gap-2"><i data-lucide="database" class="w-4 h-4 text-indigo-600"></i> Separate Export & Import</h3>
+                    <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-[11px] font-bold">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="importMode" value="merge" checked class="peer sr-only">
+                            <span class="px-2.5 py-1 rounded-lg block peer-checked:bg-white dark:peer-checked:bg-slate-900 peer-checked:text-indigo-700 dark:peer-checked:text-indigo-300 peer-checked:shadow-sm transition-all">Merge (Upsert)</span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="importMode" value="replace" class="peer sr-only">
+                            <span class="px-2.5 py-1 rounded-lg block peer-checked:bg-white dark:peer-checked:bg-slate-900 peer-checked:text-rose-600 dark:peer-checked:text-rose-400 peer-checked:shadow-sm transition-all">Replace</span>
+                        </label>
+                    </div>
+                </div>
                 <div class="space-y-2">
                     <p class="text-xs font-bold text-slate-500 uppercase">Expense Manager (Ledgers, Categories, Tags, Txns, Budgets)</p>
                     <div class="grid grid-cols-3 gap-2">
@@ -542,7 +554,7 @@
 
             <!-- Developer Credit Footer -->
             <div class="bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-3xl p-6 text-center space-y-1.5 shadow-lg">
-                <h3 class="text-base font-extrabold">Budget Manager v1.4</h3>
+                <h3 class="text-base font-extrabold">Budget Manager v1.4.1</h3>
                 <p class="text-xs text-indigo-200 font-semibold">Developed by Mr. Raj Reddy Pothuganti</p>
                 <p class="text-[11px] text-slate-400">Multi-Module PWA · Firebase Real-Time Cloud Sync</p>
             </div>
@@ -994,6 +1006,62 @@
         </div>
     </div>
 
+    <!-- MODAL: IMPORT PROGRESS & STATUS (v1.4.1) -->
+    <div id="import-progress-modal" class="fixed inset-0 z-[150] hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+        <div class="animate-modal bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span id="import-status-icon" class="w-9 h-9 rounded-2xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                        <i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <h3 id="import-modal-title" class="text-base font-extrabold truncate">Importing Data...</h3>
+                        <p id="import-modal-subtitle" class="text-[11px] text-slate-500 font-medium truncate">Please keep this window open</p>
+                    </div>
+                </div>
+                <button id="import-close-btn" type="button" onclick="closeModal('import-progress-modal')" disabled aria-label="Close" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Live Progress Bar -->
+            <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-xs font-bold">
+                    <span id="import-status-text" class="text-slate-600 dark:text-slate-300 truncate pr-2">Preparing...</span>
+                    <span id="import-percent-text" class="text-indigo-600 dark:text-indigo-400 shrink-0">0%</span>
+                </div>
+                <div class="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div id="import-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 rounded-full transition-all duration-300" style="width:0%"></div>
+                </div>
+            </div>
+
+            <!-- Success Summary Card -->
+            <div id="import-summary-card" class="hidden rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 p-3.5 space-y-2">
+                <p class="text-xs font-extrabold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i> Import Completed Successfully
+                </p>
+                <div id="import-summary-grid" class="grid grid-cols-2 gap-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200"></div>
+            </div>
+
+            <!-- Error / Partial Cloud Sync Warning Card -->
+            <div id="import-error-card" class="hidden rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 p-3.5 space-y-2">
+                <p id="import-error-title" class="text-xs font-extrabold text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
+                    <i data-lucide="alert-triangle" class="w-4 h-4"></i> Import Error
+                </p>
+                <p id="import-error-text" class="text-[11px] text-rose-700 dark:text-rose-200 break-words leading-relaxed"></p>
+            </div>
+
+            <div class="flex gap-2 pt-1">
+                <button id="import-retry-btn" type="button" onclick="retryCloudSync()" class="hidden flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Retry Cloud Sync
+                </button>
+                <button id="import-done-btn" type="button" onclick="closeModal('import-progress-modal')" class="hidden flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+                    Done
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== FIREBASE v10.12.2 + APP LOGIC ==================== -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -1304,276 +1372,438 @@
         }
         async function uploadLocalToCloud() {
             if (!currentUser) return showToast('Sign in first', 'error');
-            const batch = writeBatch(db);
-            const put = (col, arr) => arr.forEach(item => batch.set(doc(db, 'users', currentUser.uid, col, item.id), item));
-            put('debts', debts); put('debt_transactions', debtTransactions); put('expenses', expenses); put('budgets', budgets);
-            put('accounts_savings', savingsAccounts); put('market_stocks', marketStocks); put('businesses', businesses); put('business_returns', businessReturns);
-            batch.set(doc(db, 'users', currentUser.uid, 'settings_meta', 'main'), settingsMeta);
-            try { await batch.commit(); showToast('All local data uploaded to cloud!'); }
-            catch (e) { showToast('Upload failed: ' + e.message, 'error'); }
+            const ops = [
+                ...debts.map(item => ({ col: 'debts', id: item.id, data: item })),
+                ...debtTransactions.map(item => ({ col: 'debt_transactions', id: item.id, data: item })),
+                ...expenses.map(item => ({ col: 'expenses', id: item.id, data: item })),
+                ...budgets.map(item => ({ col: 'budgets', id: item.id, data: item })),
+                ...savingsAccounts.map(item => ({ col: 'accounts_savings', id: item.id, data: item })),
+                ...marketStocks.map(item => ({ col: 'market_stocks', id: item.id, data: item })),
+                ...businesses.map(item => ({ col: 'businesses', id: item.id, data: item })),
+                ...businessReturns.map(item => ({ col: 'business_returns', id: item.id, data: item })),
+                { col: 'settings_meta', id: 'main', data: settingsMeta }
+            ];
+            openImportProgress('Syncing to Cloud...', 'Uploading local data in safe batches');
+            try {
+                await commitFirestoreChunks(ops, (done, total, bIdx, bTotal) => {
+                    const pct = Math.round(10 + (done / Math.max(1, total)) * 90);
+                    setImportProgress(pct, `Syncing batch ${bIdx}/${bTotal} (${done.toLocaleString()} / ${total.toLocaleString()} items)...`);
+                });
+                finishImportSuccess('Cloud Sync Complete!', [['Total Synced Items', ops.length]]);
+                showToast('All local data uploaded to cloud!');
+            } catch (e) {
+                finishImportError('Cloud Sync Failed', e.message || String(e), true);
+            }
         }
+        // Separate Export / Import (v1.4.1 with Progress Modal, Flexible Parser & Chunked Firestore Batching)
+        const BATCH_CHUNK_SIZE = 400;
+        let lastPendingSyncOps = null;
 
-        function updateSyncUI() {
-            const dot = document.getElementById('sync-dot');
-            const lbl = document.getElementById('sync-label');
-            const av = document.getElementById('header-avatar-btn');
-            if (!currentUser) {
-                dot.className = 'w-2 h-2 rounded-full bg-slate-300'; lbl.textContent = 'Offline';
-                av.innerHTML = `<i data-lucide="user" class="w-4 h-4"></i>`;
-                document.getElementById('profile-signed-in').classList.add('hidden');
-                document.getElementById('profile-signed-out').classList.remove('hidden');
-                document.getElementById('home-greeting').textContent = 'Welcome back!';
-            } else {
-                const nm = currentUser.displayName || (currentUser.email||'').split('@')[0];
-                av.textContent = getInitials(nm);
-                document.getElementById('prof-avatar').textContent = getInitials(nm);
-                document.getElementById('prof-name').textContent = currentUser.displayName || 'User';
-                document.getElementById('prof-email').textContent = currentUser.email || '';
-                document.getElementById('profile-signed-in').classList.remove('hidden');
-                document.getElementById('profile-signed-out').classList.add('hidden');
-                document.getElementById('home-greeting').textContent = `Hi, ${nm.split(' ')[0]}!`;
-                dot.className = `w-2 h-2 rounded-full ${syncState === 'syncing' ? 'bg-amber-300 animate-pulse' : syncState === 'error' ? 'bg-rose-400' : 'bg-emerald-300'}`;
-                lbl.textContent = syncState === 'syncing' ? 'Syncing' : syncState === 'error' ? 'Sync Error' : 'Synced';
+        function getImportMode() {
+            const el = document.querySelector('input[name="importMode"]:checked');
+            return el ? el.value : 'merge';
+        }
+        function upsertById(existingArr, incomingArr, mode) {
+            if (mode === 'replace') return [...incomingArr];
+            const map = new Map();
+            existingArr.forEach(item => { if (item && item.id) map.set(String(item.id), item); });
+            incomingArr.forEach(item => { if (item && item.id) map.set(String(item.id), item); });
+            return Array.from(map.values());
+        }
+        function normalizeCategoryTree(rawCatObj) {
+            const out = { expense: [], income: [] };
+            if (!rawCatObj || typeof rawCatObj !== 'object') return out;
+            ['expense', 'income'].forEach(t => {
+                const src = rawCatObj[t];
+                if (Array.isArray(src)) {
+                    out[t] = src.map(c => ({ name: String(c.name || '').trim(), subs: Array.isArray(c.subs) ? c.subs.map(String) : [] })).filter(c => c.name);
+                } else if (src && typeof src === 'object') {
+                    out[t] = Object.keys(src).map(name => ({
+                        name: String(name).trim(),
+                        subs: Array.isArray(src[name]) ? src[name].map(String) : []
+                    })).filter(c => c.name);
+                }
+            });
+            return out;
+        }
+        function openImportProgress(title, subtitle) {
+            const icon = document.getElementById('import-status-icon');
+            icon.className = 'w-9 h-9 rounded-2xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0';
+            icon.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>`;
+            document.getElementById('import-modal-title').textContent = title;
+            document.getElementById('import-modal-subtitle').textContent = subtitle || 'Please keep this window open';
+            document.getElementById('import-close-btn').disabled = true;
+            document.getElementById('import-summary-card').classList.add('hidden');
+            document.getElementById('import-error-card').classList.add('hidden');
+            document.getElementById('import-retry-btn').classList.add('hidden');
+            document.getElementById('import-done-btn').classList.add('hidden');
+            setImportProgress(5, 'Reading JSON file...');
+            openModal('import-progress-modal');
+        }
+        function setImportProgress(pct, text) {
+            const p = Math.max(0, Math.min(100, Math.round(pct)));
+            document.getElementById('import-progress-bar').style.width = `${p}%`;
+            document.getElementById('import-percent-text').textContent = `${p}%`;
+            document.getElementById('import-status-text').textContent = text;
+        }
+        function finishImportSuccess(title, rows) {
+            const icon = document.getElementById('import-status-icon');
+            icon.className = 'w-9 h-9 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0';
+            icon.innerHTML = `<i data-lucide="check-circle-2" class="w-5 h-5"></i>`;
+            document.getElementById('import-modal-title').textContent = title;
+            document.getElementById('import-modal-subtitle').textContent = currentUser ? 'Saved locally & synced to cloud' : 'Saved locally on this device';
+            document.getElementById('import-close-btn').disabled = false;
+            setImportProgress(100, 'Complete!');
+            document.getElementById('import-summary-grid').innerHTML = rows.map(([k, v]) => `
+                <div class="flex items-center justify-between px-2 py-1 rounded-lg bg-white/70 dark:bg-slate-900/50">
+                    <span>${k}</span><span class="font-extrabold">${Number(v).toLocaleString('en-IN')}</span>
+                </div>`).join('');
+            document.getElementById('import-summary-card').classList.remove('hidden');
+            document.getElementById('import-done-btn').classList.remove('hidden');
+            lastPendingSyncOps = null;
+            lucide.createIcons();
+        }
+        function finishImportError(title, message, allowRetry = false) {
+            const icon = document.getElementById('import-status-icon');
+            icon.className = 'w-9 h-9 rounded-2xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0';
+            icon.innerHTML = `<i data-lucide="alert-triangle" class="w-5 h-5"></i>`;
+            document.getElementById('import-modal-title').textContent = title;
+            document.getElementById('import-modal-subtitle').textContent = allowRetry ? 'Local data is safe' : 'No data was modified';
+            document.getElementById('import-close-btn').disabled = false;
+            document.getElementById('import-error-title').textContent = title;
+            document.getElementById('import-error-text').textContent = message;
+            document.getElementById('import-error-card').classList.remove('hidden');
+            document.getElementById('import-done-btn').classList.remove('hidden');
+            if (allowRetry && lastPendingSyncOps && lastPendingSyncOps.length) {
+                document.getElementById('import-retry-btn').classList.remove('hidden');
             }
             lucide.createIcons();
         }
-
-        /* ==================== NAVIGATION & RENDERING ==================== */
-        function switchTab(tab) {
-            currentTab = tab;
-            document.querySelectorAll('.app-view').forEach(el => el.classList.add('hidden'));
-            document.getElementById(`view-${tab}`).classList.remove('hidden');
-            const titles = { home: 'Home Overview', accounts: 'Accounts & Debt', transactions: 'Expense Manager', budget: 'Smart Budgets', settings: 'Settings' };
-            document.getElementById('header-subtitle').textContent = titles[tab];
-            document.querySelectorAll('.desk-nav-btn').forEach(b => {
-                const act = b.dataset.nav === tab;
-                b.className = `desk-nav-btn px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${act ? 'bg-white text-indigo-700 shadow-sm' : 'text-white/85 hover:bg-white/10'}`;
-            });
-            document.querySelectorAll('.mob-nav-btn').forEach(b => {
-                const act = b.dataset.mobNav === tab;
-                b.className = `mob-nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-bold ${act ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-500/15' : 'text-slate-500 dark:text-slate-400'}`;
-            });
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            renderAll();
-        }
-        function shiftMonth(delta) {
-            const [y, m] = selectedMonthKey.split('-').map(Number);
-            const d = new Date(y, m - 1 + delta, 1);
-            selectedMonthKey = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
-            renderAll();
-        }
-        function changeActiveLedger(id) { activeLedgerId = id; renderAll(); }
-
-        function renderAll() {
-            const ldgOpts = settingsMeta.ledgers.map(l => `<option value="${l.id}" ${l.id===activeLedgerId?'selected':''}>${l.name}</option>`).join('');
-            ['tx-ledger-select','bud-ledger-select','exp-ledger'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ldgOpts; });
-            document.getElementById('home-date-label').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-            document.getElementById('tx-month-label').textContent = formatMonthLabel(selectedMonthKey);
-            document.getElementById('bud-month-label').textContent = formatMonthLabel(selectedMonthKey);
-
-            renderHome();
-            renderAccounts();
-            renderTransactions();
-            renderBudgets();
-            renderSettings();
-            lucide.createIcons();
-        }
-
-        function renderHome() {
-            const totalSavings = savingsAccounts.reduce((s,a) => s + (Number(a.balance)||0), 0);
-            let lentDue = 0, debtDue = 0;
-            debts.forEach(d => { const m = getDebtMetrics(d); if (!m.isSettled) { if (d.type==='lent') lentDue += m.totalDue; else debtDue += m.totalDue; } });
-            const portVal = marketStocks.reduce((s, st) => s + ((Number(st.qty)||0) * (Number(st.currentPrice)||0)), 0);
-            const bizRet = businessReturns.reduce((s, r) => s + (Number(r.amount)||0), 0);
-            const netWorth = (totalSavings + lentDue + portVal + bizRet) - debtDue;
-
-            document.getElementById('home-net-worth').textContent = formatMoney(netWorth);
-            document.getElementById('nw-savings').textContent = formatMoney(totalSavings);
-            document.getElementById('nw-lent').textContent = formatMoney(lentDue);
-            document.getElementById('nw-portfolio').textContent = formatMoney(portVal);
-            document.getElementById('nw-debt').textContent = formatMoney(debtDue);
-            document.getElementById('home-debt-receive').textContent = formatMoney(lentDue);
-            document.getElementById('home-debt-pay').textContent = formatMoney(debtDue);
-            document.getElementById('home-biz-returns').textContent = formatMoney(bizRet);
-
-            const curM = getMonthKey(getTodayISO());
-            let inc = 0, spent = 0;
-            expenses.filter(e => getMonthKey(e.date) === curM).forEach(e => { if (e.type==='income') inc += Number(e.amount)||0; else spent += Number(e.amount)||0; });
-            document.getElementById('home-exp-income').textContent = formatMoney(inc);
-            document.getElementById('home-exp-spent').textContent = formatMoney(spent);
-            document.getElementById('home-exp-savings').textContent = formatMoney(inc - spent);
-
-            const feed = [
-                ...expenses.map(e => ({ date: e.date, title: `${e.category}${e.subCategory ? ' · ' + e.subCategory : ''}`, sub: [e.tag, e.person].filter(Boolean).join(' · ') || 'Transaction', amt: e.amount, isPlus: e.type==='income', icon: 'receipt' })),
-                ...debtTransactions.map(t => { const d = debts.find(x=>x.id===t.debtId); return { date: t.date, title: `Payment · ${d?d.personName:''}`, sub: t.paymentMode||'UPI', amt: t.amount, isPlus: d?d.type==='lent':true, icon: 'hand-coins' }; }),
-                ...businessReturns.map(r => { const b = businesses.find(x=>x.id===r.businessId); return { date: r.date, title: `Return · ${b?b.name:''}`, sub: 'Business', amt: r.amount, isPlus: true, icon: 'briefcase' }; })
-            ].sort((a,b) => (b.date||'').localeCompare(a.date||'')).slice(0,5);
-
-            document.getElementById('home-recent-feed').innerHTML = feed.length ? feed.map(i => `
-                <div class="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <span class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0"><i data-lucide="${i.icon}" class="w-4 h-4"></i></span>
-                        <div class="min-w-0"><p class="text-xs sm:text-sm font-bold truncate">${i.title}</p><p class="text-[11px] text-slate-500">${i.sub} · ${formatDateShort(i.date)}</p></div>
-                    </div>
-                    <span class="text-xs sm:text-sm font-extrabold ${i.isPlus?'text-emerald-600':'text-rose-600'}">${i.isPlus?'+':'-'}${formatMoney(i.amt)}</span>
-                </div>`).join('') : `<p class="text-xs text-slate-400 text-center py-4">No activity yet.</p>`;
-        }
-
-        function renderAccounts() {
-            const totalSav = savingsAccounts.reduce((s,a)=>s+(Number(a.balance)||0),0);
-            let lentDue=0, debtDue=0, mIn=0, mOut=0, prinDue=0, intDue=0;
-            debts.forEach(d => { const m=getDebtMetrics(d); if(m.isSettled)return; prinDue+=m.actualDue; intDue+=m.interestDue; if(d.type==='lent'){lentDue+=m.totalDue;mIn+=m.monthlyInterest;}else{debtDue+=m.totalDue;mOut+=m.monthlyInterest;} });
-            const portVal = marketStocks.reduce((s,st)=>s+(Number(st.qty)||0)*(Number(st.currentPrice)||0),0);
-            const bizInv = businesses.reduce((s,b)=>s+(Number(b.invested)||0),0);
-
-            document.getElementById('acc-kpi-savings').textContent = formatMoney(totalSav);
-            document.getElementById('acc-kpi-lent').textContent = formatMoney(lentDue);
-            document.getElementById('acc-flow-in').textContent = `+${formatMoney(mIn)}/mo`;
-            document.getElementById('acc-kpi-debt').textContent = formatMoney(debtDue);
-            document.getElementById('acc-flow-out').textContent = `-${formatMoney(mOut)}/mo`;
-            document.getElementById('acc-kpi-invest').textContent = formatMoney(portVal + bizInv);
-
-            const q = (document.getElementById('accounts-search-input').value||'').trim().toLowerCase();
-            const show = t => accFilter==='all' || accFilter===t;
-
-            document.getElementById('savings-section').classList.toggle('hidden', !show('savings'));
-            document.getElementById('portfolio-section').classList.toggle('hidden', !show('portfolio'));
-            document.getElementById('business-section').classList.toggle('hidden', !show('business'));
-            document.getElementById('debt-section').classList.toggle('hidden', !(show('debt')||show('lent')));
-            document.getElementById('debt-charts-card').classList.toggle('hidden', !(show('debt')||show('lent')));
-
-            // Savings
-            const savList = savingsAccounts.filter(a => !q || (a.name||'').toLowerCase().includes(q));
-            document.getElementById('savings-list').innerHTML = savList.length ? savList.map(a => `
-                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-sm flex items-center justify-between gap-2">
-                    <div class="min-w-0">
-                        <p class="text-sm font-extrabold truncate">${a.name}</p>
-                        <p class="text-[11px] text-slate-500">${formatDateShort(a.date)}${a.notes?' · '+a.notes:''}</p>
-                        <p class="text-lg font-extrabold text-blue-600 dark:text-blue-400 mt-1">${formatMoney(a.balance)}</p>
-                    </div>
-                    <button onclick="openSavingsModal('${a.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold flex items-center gap-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> Edit</button>
-                </div>`).join('') : `<p class="text-xs text-slate-400 col-span-full">No savings accounts yet.</p>`;
-
-            // Portfolio
-            const stList = marketStocks.filter(s => !q || (s.name||'').toLowerCase().includes(q));
-            document.getElementById('portfolio-list').innerHTML = stList.length ? stList.map(st => {
-                const inv = (Number(st.qty)||0) * (Number(st.buyPrice)||0);
-                const cur = (Number(st.qty)||0) * (Number(st.currentPrice)||0);
-                const pl = cur - inv;
-                const pct = inv > 0 ? ((pl/inv)*100).toFixed(1) : '0.0';
-                const pos = pl >= 0;
-                return `
-                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-sm space-y-2">
-                        <div class="flex items-center justify-between">
-                            <div><h4 class="text-sm font-extrabold">${st.name}</h4><p class="text-[11px] text-slate-500">${st.qty} qty · Buy ${formatMoney(st.buyPrice)} · Now ${formatMoney(st.currentPrice)}</p></div>
-                            <button onclick="openStockModal('${st.id}')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-                        </div>
-                        <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-                            <div><p class="text-[10px] text-slate-400 font-bold">Invested</p><p class="font-extrabold">${formatMoney(inv)}</p></div>
-                            <div><p class="text-[10px] text-slate-400 font-bold">Current</p><p class="font-extrabold">${formatMoney(cur)}</p></div>
-                            <div class="text-right"><p class="text-[10px] text-slate-400 font-bold">P&L</p><p class="font-extrabold ${pos?'text-emerald-600':'text-rose-600'}">${pos?'+':''}${formatMoney(pl)} (${pct}%)</p></div>
-                        </div>
-                    </div>`;
-            }).join('') : `<p class="text-xs text-slate-400 col-span-full">No stocks added yet.</p>`;
-            renderPortfolioLineChart();
-
-            // Business
-            const bzList = businesses.filter(b => !q || (b.name||'').toLowerCase().includes(q));
-            document.getElementById('business-list').innerHTML = bzList.length ? bzList.map(b => {
-                const inv = Number(b.invested)||0;
-                const ret = businessReturns.filter(r=>r.businessId===b.id).reduce((s,r)=>s+(Number(r.amount)||0),0);
-                const pl = ret - inv;
-                const roi = inv > 0 ? Math.min(100, Math.round((ret/inv)*100)) : 0;
-                return `
-                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-sm space-y-2.5">
-                        <div class="flex items-center justify-between">
-                            <div><h4 class="text-sm font-extrabold">${b.name}</h4><p class="text-[11px] text-slate-500">Started ${formatDateShort(b.startDate)}</p></div>
-                            <button onclick="openBusinessModal('${b.id}')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-                        </div>
-                        <div class="grid grid-cols-3 gap-2 text-xs">
-                            <div><p class="text-[10px] text-slate-400 font-bold">Invested</p><p class="font-extrabold">${formatMoney(inv)}</p></div>
-                            <div><p class="text-[10px] text-slate-400 font-bold">Returns</p><p class="font-extrabold text-emerald-600">${formatMoney(ret)}</p></div>
-                            <div class="text-right"><p class="text-[10px] text-slate-400 font-bold">Net P&L</p><p class="font-extrabold ${pl>=0?'text-emerald-600':'text-rose-600'}">${pl>=0?'+':''}${formatMoney(pl)}</p></div>
-                        </div>
-                        <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full bg-amber-500 rounded-full" style="width:${roi}%"></div></div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-[10px] font-bold text-slate-500">Recovery: ${roi}%</span>
-                            <button onclick="openBizReturnsModal('${b.id}')" class="px-3 py-1 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-bold">Returns History</button>
-                        </div>
-                    </div>`;
-            }).join('') : `<p class="text-xs text-slate-400 col-span-full">No businesses added yet.</p>`;
-
-            // Debts & Lents
-            const dList = debts.filter(d => {
-                if (accFilter==='debt' && d.type!=='borrowed') return false;
-                if (accFilter==='lent' && d.type!=='lent') return false;
-                if (q && !(d.personName||'').toLowerCase().includes(q)) return false;
-                return true;
-            });
-            document.getElementById('debt-list').innerHTML = dList.length ? dList.map(d => {
-                const m = getDebtMetrics(d);
-                const isLent = d.type === 'lent';
-                return `
-                    <article class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm p-4 sm:p-5 space-y-3">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br ${m.isSettled?'from-slate-400 to-slate-500':isLent?'from-emerald-500 to-teal-600':'from-rose-500 to-pink-600'} text-white font-extrabold flex items-center justify-center">${getInitials(d.personName)}</div>
-                                <div><h4 class="font-extrabold text-sm sm:text-base">${d.personName}</h4><p class="text-[11px] text-slate-500">${isLent?'Lent · To Receive':'Debt · To Pay'}</p></div>
-                            </div>
-                            <button onclick="openDebtModal('${d.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold flex items-center gap-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> Edit</button>
-                        </div>
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-                            <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60"><p class="text-[10px] text-slate-400 font-bold">Principal Amount</p><p class="font-extrabold">${formatMoney(m.principal)}</p></div>
-                            <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60"><p class="text-[10px] text-slate-400 font-bold">Rate of Interest</p><p class="font-extrabold">${d.interestType==='none'?'0%':m.rate+'%/mo'}</p></div>
-                            <div class="p-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-500/10"><p class="text-[10px] text-indigo-500 font-bold">No Of Months</p><p class="font-extrabold">${m.totalMonths}</p></div>
-                            <div class="p-2 rounded-xl bg-amber-50/70 dark:bg-amber-500/10"><p class="text-[10px] text-amber-600 font-bold">Total Interest</p><p class="font-extrabold">${formatMoney(m.totalInterest)}</p></div>
-                            <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60"><p class="text-[10px] text-slate-400 font-bold">Interest Due / Paid</p><p class="font-extrabold">${formatMoney(m.interestDue)} / <span class="text-emerald-600">${formatMoney(m.interestPaid)}</span></p></div>
-                            <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60"><p class="text-[10px] text-slate-400 font-bold">Actual Due / Paid</p><p class="font-extrabold">${formatMoney(m.actualDue)} / <span class="text-emerald-600">${formatMoney(m.principalPaid)}</span></p></div>
-                            <div class="col-span-2 p-2 rounded-xl ${isLent?'bg-emerald-50 dark:bg-emerald-500/15':'bg-rose-50 dark:bg-rose-500/15'}"><p class="text-[10px] font-bold">Total Due</p><p class="text-base font-extrabold ${isLent?'text-emerald-700 dark:text-emerald-300':'text-rose-700 dark:text-rose-300'}">${formatMoney(m.totalDue)}</p></div>
-                        </div>
-                        <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full ${isLent?'bg-emerald-500':'bg-rose-500'}" style="width:${m.paidRatio}%"></div></div>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 rounded-xl px-3 py-2">${buildSummaryText(d, m)}</p>
-                        <div class="grid grid-cols-3 gap-2">
-                            <button onclick="openPaymentModal('${d.id}')" class="py-2 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-bold">+ Pay</button>
-                            <button onclick="openHistoryModal('${d.id}')" class="py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">History (${m.txCount})</button>
-                            <button onclick="openWhatsAppModal('${d.id}')" class="py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold">WhatsApp</button>
-                        </div>
-                    </article>`;
-            }).join('') : `<p class="text-xs text-slate-400">No debts or lents found.</p>`;
-
-            renderDebtCharts(lentDue, debtDue, prinDue, intDue);
-        }
-
-        function renderDebtCharts(toRec, toPay, pDue, iDue) {
-            const tc = isDark() ? '#cbd5e1' : '#475569';
-            const dCtx = document.getElementById('debt-doughnut-chart');
-            if (dCtx) {
-                if (debtDoughnutChart) debtDoughnutChart.destroy();
-                debtDoughnutChart = new Chart(dCtx, { type: 'doughnut', data: { labels: ['To Receive','To Pay'], datasets: [{ data: [toRec, toPay], backgroundColor: ['#10b981','#f43f5e'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'bottom', labels: { color: tc, font: { size: 11 } } } } } });
+        async function commitFirestoreChunks(ops, onChunk) {
+            const total = ops.length;
+            if (!total) return;
+            const totalBatches = Math.ceil(total / BATCH_CHUNK_SIZE);
+            for (let b = 0; b < totalBatches; b++) {
+                const start = b * BATCH_CHUNK_SIZE;
+                const slice = ops.slice(start, start + BATCH_CHUNK_SIZE);
+                const batch = writeBatch(db);
+                slice.forEach(op => {
+                    batch.set(doc(db, 'users', currentUser.uid, op.col, String(op.id)), op.data);
+                });
+                await batch.commit();
+                if (onChunk) onChunk(Math.min(start + slice.length, total), total, b + 1, totalBatches);
             }
-            const bCtx = document.getElementById('debt-bar-chart');
-            if (bCtx) {
-                if (debtBarChart) debtBarChart.destroy();
-                debtBarChart = new Chart(bCtx, { type: 'bar', data: { labels: ['Portfolio'], datasets: [{ label: 'Principal Due', data: [pDue], backgroundColor: '#6366f1', borderRadius: 6 }, { label: 'Interest Due', data: [iDue], backgroundColor: '#f59e0b', borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true, ticks: { color: tc } }, y: { stacked: true, ticks: { color: tc } } }, plugins: { legend: { position: 'bottom', labels: { color: tc, font: { size: 11 } } } } } });
+        }
+        async function retryCloudSync() {
+            if (!currentUser) return showToast('Please sign in first', 'error');
+            if (!lastPendingSyncOps || !lastPendingSyncOps.length) return;
+            const ops = lastPendingSyncOps;
+            openImportProgress('Retrying Cloud Sync...', `Uploading ${ops.length.toLocaleString()} items`);
+            try {
+                await commitFirestoreChunks(ops, (done, total, bIdx, bTotal) => {
+                    setImportProgress(10 + (done / Math.max(1, total)) * 90, `Syncing batch ${bIdx}/${bTotal} (${done.toLocaleString()} / ${total.toLocaleString()} items)...`);
+                });
+                finishImportSuccess('Cloud Sync Complete!', [['Synced Items', ops.length]]);
+                showToast('Cloud sync succeeded!');
+            } catch (e) {
+                finishImportError('Cloud Sync Failed', `Saved locally on this device, but cloud sync failed: ${e.message || e}`, true);
             }
         }
 
-        function renderPortfolioLineChart() {
-            const card = document.getElementById('portfolio-chart-card');
-            const months = [...new Set(marketStocks.flatMap(s => (s.snapshots||[]).map(x => x.month)))].sort();
-            if (!months.length) { card.classList.add('hidden'); return; }
-            card.classList.remove('hidden');
-            const vals = months.map(mo => marketStocks.reduce((sum, st) => {
-                const sn = (st.snapshots||[]).find(x => x.month === mo);
-                return sum + (Number(st.qty)||0) * (sn ? Number(sn.price) : Number(st.buyPrice)||0);
-            }, 0));
-            const ctx = document.getElementById('portfolio-line-chart');
-            if (portfolioLineChart) portfolioLineChart.destroy();
-            portfolioLineChart = new Chart(ctx, {
-                type: 'line',
-                data: { labels: months, datasets: [{ label: 'Portfolio Value', data: vals, borderColor: '#8b5cf6', backgroundColor: 'rgba(139,92,246,0.12)', fill: true, tension: 0.35, pointRadius: 4 }] },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: isDark()?'#cbd5e1':'#475569' } }, y: { ticks: { color: isDark()?'#cbd5e1':'#475569' } } } }
-            });
+        function download(name, text, type) { const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); }
+        function exportExpenseJSON() { download(`expense-manager-${getTodayISO()}.json`, JSON.stringify({ exportType: 'expense_manager', version: '1.4.1', settingsMeta, expenses, budgets }, null, 2), 'application/json'); showToast('Expense Manager exported'); }
+        function exportAccountsJSON() { download(`accounts-debt-manager-${getTodayISO()}.json`, JSON.stringify({ exportType: 'accounts_manager', version: '1.4.1', savingsAccounts, debts, debtTransactions, marketStocks, businesses, businessReturns }, null, 2), 'application/json'); showToast('Accounts Manager exported'); }
+
+        function handleImportExpenseJSON(ev) {
+            const f = ev.target.files[0];
+            if (!f) return;
+            const mode = getImportMode();
+            openImportProgress('Importing Expense Manager', f.name);
+
+            const r = new FileReader();
+            r.onerror = () => {
+                finishImportError('File Read Error', 'Could not read the selected file.');
+                ev.target.value = '';
+            };
+            r.onload = async () => {
+                try {
+                    setImportProgress(15, 'Parsing JSON file...');
+                    let data;
+                    try { data = JSON.parse(r.result); }
+                    catch (pe) { throw new Error('Invalid JSON file: ' + pe.message); }
+                    if (!data || typeof data !== 'object') throw new Error('JSON root must be an object.');
+
+                    // Parse ledgers, categories, tags, spendPersons (supports both native v1.4 and expense_manager_import.json)
+                    const rawMeta = data.settingsMeta && typeof data.settingsMeta === 'object' ? data.settingsMeta : {};
+                    const incomingLedgers = Array.isArray(data.ledgers) ? data.ledgers : (Array.isArray(rawMeta.ledgers) ? rawMeta.ledgers : []);
+                    const parsedLedgers = incomingLedgers.map(l => ({
+                        id: String(l.id || ('ldg-' + Math.random().toString(36).slice(2, 8))),
+                        name: String(l.name || 'Ledger').trim(),
+                        useDefaultCategories: l.useDefaultCategories !== undefined ? !!l.useDefaultCategories : !l.useCustomCategories,
+                        customCategories: l.customCategories || { expense: [], income: [] },
+                        createdAt: l.createdAt || new Date().toISOString()
+                    }));
+
+                    const rawCats = data.categories || rawMeta.defaultCategories || null;
+                    const parsedCats = rawCats ? normalizeCategoryTree(rawCats) : null;
+                    const incomingTags = Array.isArray(data.tags) ? data.tags : (Array.isArray(rawMeta.tags) ? rawMeta.tags : []);
+                    const incomingPersons = Array.isArray(data.spendPersons) ? data.spendPersons : (Array.isArray(rawMeta.spendPersons) ? rawMeta.spendPersons : []);
+
+                    // Parse transactions (accepts "expenses" or "transactions", "subcategory" or "subCategory", "notes" or "note")
+                    const rawExpenses = Array.isArray(data.expenses) ? data.expenses : (Array.isArray(data.transactions) ? data.transactions : []);
+                    const parsedExpenses = rawExpenses.map((ex, idx) => ({
+                        id: String(ex.id || (`e-imp-${Date.now()}-${idx}`)),
+                        ledgerId: String(ex.ledgerId || (parsedLedgers[0]?.id) || activeLedgerId || 'personal'),
+                        type: ex.type === 'income' ? 'income' : 'expense',
+                        date: String(ex.date || getTodayISO()).slice(0, 10),
+                        category: String(ex.category || 'Other').trim(),
+                        subCategory: String(ex.subCategory !== undefined ? ex.subCategory : (ex.subcategory || '')).trim(),
+                        tag: String(ex.tag || '').trim(),
+                        person: String(ex.person || '').trim(),
+                        amount: Number(ex.amount) || 0,
+                        notes: String(ex.notes !== undefined ? ex.notes : (ex.note || '')).trim(),
+                        accountId: String(ex.accountId || ''),
+                        createdAt: ex.createdAt || new Date().toISOString()
+                    }));
+
+                    const rawBudgets = Array.isArray(data.budgets) ? data.budgets : [];
+                    const parsedBudgets = rawBudgets.map((b, idx) => ({
+                        id: String(b.id || (`b-imp-${Date.now()}-${idx}`)),
+                        ledgerId: String(b.ledgerId || (parsedLedgers[0]?.id) || activeLedgerId || 'personal'),
+                        category: String(b.category || 'Other').trim(),
+                        subCategory: String(b.subCategory !== undefined ? b.subCategory : (b.subcategory || '')).trim(),
+                        limit: Number(b.limit) || 0,
+                        recurrence: b.recurrence || 'monthly',
+                        targetDate: b.targetDate || '',
+                        targetMonth: b.targetMonth || ''
+                    }));
+
+                    // Update Settings Meta
+                    if (parsedLedgers.length) {
+                        settingsMeta.ledgers = upsertById(settingsMeta.ledgers || [], parsedLedgers, mode);
+                        if (!settingsMeta.ledgers.some(l => l.id === activeLedgerId)) {
+                            activeLedgerId = settingsMeta.ledgers[0].id;
+                        }
+                    }
+                    if (parsedCats && (parsedCats.expense.length || parsedCats.income.length)) {
+                        if (mode === 'replace') {
+                            settingsMeta.defaultCategories = parsedCats;
+                        } else {
+                            ['expense', 'income'].forEach(t => {
+                                const merged = [...(settingsMeta.defaultCategories[t] || [])];
+                                parsedCats[t].forEach(nc => {
+                                    const ex = merged.find(c => c.name.toLowerCase() === nc.name.toLowerCase());
+                                    if (ex) ex.subs = [...new Set([...(ex.subs || []), ...(nc.subs || [])])];
+                                    else merged.push(nc);
+                                });
+                                settingsMeta.defaultCategories[t] = merged;
+                            });
+                        }
+                    }
+                    if (incomingTags.length) {
+                        settingsMeta.tags = mode === 'replace' ? [...new Set(incomingTags)] : [...new Set([...(settingsMeta.tags || []), ...incomingTags])];
+                    }
+                    if (incomingPersons.length) {
+                        settingsMeta.spendPersons = mode === 'replace' ? [...new Set(incomingPersons)] : [...new Set([...(settingsMeta.spendPersons || []), ...incomingPersons])];
+                    }
+
+                    expenses = upsertById(expenses, parsedExpenses, mode);
+                    budgets = upsertById(budgets, parsedBudgets, mode);
+
+                    // Save locally first
+                    setImportProgress(30, 'Saving to local storage...');
+                    try { saveLocalAll(); }
+                    catch (le) { console.warn('localStorage quota warning:', le); }
+
+                    // Refresh UI immediately
+                    renderAll();
+
+                    const expCatCount = parsedCats ? parsedCats.expense.length : 0;
+                    const incCatCount = parsedCats ? parsedCats.income.length : 0;
+                    const subCatCount = parsedCats ? [...parsedCats.expense, ...parsedCats.income].reduce((s, c) => s + (c.subs?.length || 0), 0) : 0;
+                    const summaryRows = [
+                        ['Ledgers', parsedLedgers.length],
+                        ['Expense Categories', expCatCount],
+                        ['Income Categories', incCatCount],
+                        ['Sub-Categories', subCatCount],
+                        ['Tags', incomingTags.length],
+                        ['Spend Persons', incomingPersons.length],
+                        ['Transactions', parsedExpenses.length],
+                        ['Budgets', parsedBudgets.length]
+                    ];
+
+                    // Sync to Firestore in 400-write chunks if signed in
+                    if (currentUser) {
+                        const ops = [
+                            { col: 'settings_meta', id: 'main', data: settingsMeta },
+                            ...parsedExpenses.map(item => ({ col: 'expenses', id: item.id, data: item })),
+                            ...parsedBudgets.map(item => ({ col: 'budgets', id: item.id, data: item }))
+                        ];
+                        lastPendingSyncOps = ops;
+                        try {
+                            await commitFirestoreChunks(ops, (done, total, bIdx, bTotal) => {
+                                const pct = 30 + (done / Math.max(1, total)) * 68;
+                                setImportProgress(pct, `Syncing batch ${bIdx}/${bTotal} (${done.toLocaleString()} / ${total.toLocaleString()} items) to Firestore...`);
+                            });
+                            finishImportSuccess('Expense Manager Imported!', summaryRows);
+                            showToast(`Imported ${parsedExpenses.length.toLocaleString()} transactions!`);
+                        } catch (fe) {
+                            finishImportError('Partial Import (Cloud Sync Failed)', `Saved locally on this device, but cloud sync failed: ${fe.message || fe}`, true);
+                        }
+                    } else {
+                        finishImportSuccess('Expense Manager Imported!', summaryRows);
+                        showToast(`Imported ${parsedExpenses.length.toLocaleString()} transactions locally!`);
+                    }
+                } catch (err) {
+                    finishImportError('Import Failed', err.message || String(err));
+                } finally {
+                    ev.target.value = '';
+                }
+            };
+            r.readAsText(f);
+        }
+
+        function handleImportAccountsJSON(ev) {
+            const f = ev.target.files[0];
+            if (!f) return;
+            const mode = getImportMode();
+            openImportProgress('Importing Accounts Manager', f.name);
+
+            const r = new FileReader();
+            r.onerror = () => {
+                finishImportError('File Read Error', 'Could not read the selected file.');
+                ev.target.value = '';
+            };
+            r.onload = async () => {
+                try {
+                    setImportProgress(15, 'Parsing JSON file...');
+                    let data;
+                    try { data = JSON.parse(r.result); }
+                    catch (pe) { throw new Error('Invalid JSON file: ' + pe.message); }
+                    if (!data || typeof data !== 'object') throw new Error('JSON root must be an object.');
+
+                    // Parse Savings (accepts "savingsAccounts" or "savings", "balance" or "amount")
+                    const rawSav = Array.isArray(data.savingsAccounts) ? data.savingsAccounts : (Array.isArray(data.savings) ? data.savings : []);
+                    const parsedSavings = rawSav.map((a, idx) => ({
+                        id: String(a.id || (`sav-imp-${Date.now()}-${idx}`)),
+                        name: String(a.name || 'Account').trim(),
+                        balance: Number(a.balance !== undefined ? a.balance : a.amount) || 0,
+                        date: String(a.date || getTodayISO()).slice(0, 10),
+                        notes: String(a.notes !== undefined ? a.notes : (a.note || '')).trim()
+                    }));
+
+                    // Parse Debts / Lents (accepts "personName" or "name", "originalPrincipal" or "principal", "ratePerMonth" or "rate", type "debt"|"borrowed"|"lent")
+                    const rawDebts = Array.isArray(data.debts) ? data.debts : [];
+                    const parsedDebts = rawDebts.map((d, idx) => {
+                        const rateVal = Number(d.ratePerMonth !== undefined ? d.ratePerMonth : (d.rate || 0)) || 0;
+                        const normType = (d.type === 'borrowed' || d.type === 'debt') ? 'borrowed' : 'lent';
+                        return {
+                            id: String(d.id || (`d-imp-${Date.now()}-${idx}`)),
+                            type: normType,
+                            personName: String(d.personName || d.name || 'Person').trim(),
+                            phone: String(d.phone || ''),
+                            originalPrincipal: Number(d.originalPrincipal !== undefined ? d.originalPrincipal : d.principal) || 0,
+                            ratePerMonth: rateVal,
+                            interestType: d.interestType || (rateVal > 0 ? 'simple' : 'none'),
+                            startDate: String(d.startDate || getTodayISO()).slice(0, 10),
+                            notes: String(d.notes !== undefined ? d.notes : (d.note || '')).trim(),
+                            updatedAt: d.updatedAt || Date.now()
+                        };
+                    });
+
+                    // Parse Debt Payment Transactions (accepts native v1.4 or accounts_manager_import.json)
+                    const rawTx = Array.isArray(data.debtTransactions) ? data.debtTransactions : (Array.isArray(data.debt_transactions) ? data.debt_transactions : []);
+                    const parsedTx = rawTx.map((t, idx) => {
+                        let cat = t.category || 'principal_payment';
+                        if (t.type === 'topup' && cat !== 'interest') cat = 'top_up';
+                        else if (cat === 'interest') cat = 'interest_payment';
+                        else if (cat === 'principal' || cat === 'other') cat = 'principal_payment';
+                        return {
+                            id: String(t.id || (`dtx-imp-${Date.now()}-${idx}`)),
+                            debtId: String(t.debtId || ''),
+                            date: String(t.date || getTodayISO()).slice(0, 10),
+                            amount: Number(t.amount) || 0,
+                            category: cat,
+                            paymentMode: String(t.paymentMode || 'UPI'),
+                            note: String(t.note !== undefined ? t.note : (t.notes || '')).trim()
+                        };
+                    });
+
+                    const rawStocks = Array.isArray(data.marketStocks) ? data.marketStocks : (Array.isArray(data.portfolio) ? data.portfolio : []);
+                    const parsedStocks = rawStocks.map((s, idx) => ({
+                        id: String(s.id || (`stk-imp-${Date.now()}-${idx}`)),
+                        name: String(s.name || 'Stock').trim(),
+                        qty: Number(s.qty) || 0,
+                        buyPrice: Number(s.buyPrice) || 0,
+                        currentPrice: Number(s.currentPrice !== undefined ? s.currentPrice : s.buyPrice) || 0,
+                        buyDate: String(s.buyDate || getTodayISO()).slice(0, 10),
+                        snapshots: Array.isArray(s.snapshots) ? s.snapshots : []
+                    }));
+
+                    const rawBiz = Array.isArray(data.businesses) ? data.businesses : [];
+                    const parsedBiz = rawBiz.map((b, idx) => ({
+                        id: String(b.id || (`biz-imp-${Date.now()}-${idx}`)),
+                        name: String(b.name || 'Business').trim(),
+                        invested: Number(b.invested) || 0,
+                        startDate: String(b.startDate || getTodayISO()).slice(0, 10),
+                        notes: String(b.notes !== undefined ? b.notes : (b.note || '')).trim()
+                    }));
+
+                    const rawBizRet = Array.isArray(data.businessReturns) ? data.businessReturns : [];
+
+                    savingsAccounts = upsertById(savingsAccounts, parsedSavings, mode);
+                    debts = upsertById(debts, parsedDebts, mode);
+                    debtTransactions = upsertById(debtTransactions, parsedTx, mode);
+                    marketStocks = upsertById(marketStocks, parsedStocks, mode);
+                    businesses = upsertById(businesses, parsedBiz, mode);
+                    businessReturns = upsertById(businessReturns, rawBizRet, mode);
+
+                    setImportProgress(30, 'Saving to local storage...');
+                    try { saveLocalAll(); }
+                    catch (le) { console.warn('localStorage quota warning:', le); }
+
+                    renderAll();
+
+                    const summaryRows = [
+                        ['Savings Accounts', parsedSavings.length],
+                        ['Loans / Lents', parsedDebts.length],
+                        ['Payment Records', parsedTx.length],
+                        ['Portfolio Stocks', parsedStocks.length],
+                        ['Businesses', parsedBiz.length],
+                        ['Business Returns', rawBizRet.length]
+                    ];
+
+                    if (currentUser) {
+                        const ops = [
+                            ...parsedSavings.map(item => ({ col: 'accounts_savings', id: item.id, data: item })),
+                            ...parsedDebts.map(item => ({ col: 'debts', id: item.id, data: item })),
+                            ...parsedTx.map(item => ({ col: 'debt_transactions', id: item.id, data: item })),
+                            ...parsedStocks.map(item => ({ col: 'market_stocks', id: item.id, data: item })),
+                            ...parsedBiz.map(item => ({ col: 'businesses', id: item.id, data: item })),
+                            ...rawBizRet.map(item => ({ col: 'business_returns', id: item.id, data: item }))
+                        ];
+                        lastPendingSyncOps = ops;
+                        try {
+                            await commitFirestoreChunks(ops, (done, total, bIdx, bTotal) => {
+                                const pct = 30 + (done / Math.max(1, total)) * 68;
+                                setImportProgress(pct, `Syncing batch ${bIdx}/${bTotal} (${done.toLocaleString()} / ${total.toLocaleString()} items) to Firestore...`);
+                            });
+                            finishImportSuccess('Accounts Manager Imported!', summaryRows);
+                            showToast(`Imported ${parsedDebts.length} loans & ${parsedSavings.length} accounts!`);
+                        } catch (fe) {
+                            finishImportError('Partial Import (Cloud Sync Failed)', `Saved locally on this device, but cloud sync failed: ${fe.message || fe}`, true);
+                        }
+                    } else {
+                        finishImportSuccess('Accounts Manager Imported!', summaryRows);
+                        showToast(`Imported ${parsedDebts.length} loans & ${parsedSavings.length} accounts locally!`);
+                    }
+                } catch (err) {
+                    finishImportError('Import Failed', err.message || String(err));
+                } finally {
+                    ev.target.value = '';
+                }
+            };
+            r.readAsText(f);
         }
 
         function renderTransactions() {
@@ -2279,7 +2509,8 @@
             openLedgerModal, askDeleteCurrentLedger, openCategoryModal, askDeleteCurrentCategory, setCatMgrType, renderCategoryManager,
             addTagFromSettings, deleteTag, addPersonFromSettings, deletePerson,
             exportExpenseJSON, exportAccountsJSON, handleImportExpenseJSON, handleImportAccountsJSON, exportExpensesCSV, exportAccountsCSV,
-            openWhatsAppModal, copyWhatsAppText, toggleDarkMode, changeCurrency, setAuthMode, handleGoogleSignIn, handleSignOut, uploadLocalToCloud
+            openWhatsAppModal, copyWhatsAppText, toggleDarkMode, changeCurrency, setAuthMode, handleGoogleSignIn, handleSignOut, uploadLocalToCloud,
+            retryCloudSync
         });
 
         document.querySelectorAll('.acc-filter-pill').forEach(b => b.addEventListener('click', () => {
