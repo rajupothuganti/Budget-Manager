@@ -1395,6 +1395,342 @@
                 finishImportError('Cloud Sync Failed', e.message || String(e), true);
             }
         }
+
+        /* ==================== CORE UI & NAVIGATION ==================== */
+        function updateSyncUI() {
+            const dot = document.getElementById('sync-dot');
+            const label = document.getElementById('sync-label');
+            const avatarBtn = document.getElementById('header-avatar-btn');
+            const signedInPanel = document.getElementById('profile-signed-in');
+            const signedOutPanel = document.getElementById('profile-signed-out');
+
+            if (dot && label) {
+                if (syncState === 'synced') {
+                    dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                    label.textContent = 'Synced';
+                } else if (syncState === 'syncing') {
+                    dot.className = 'w-2 h-2 rounded-full bg-amber-300 animate-pulse';
+                    label.textContent = 'Syncing...';
+                } else if (syncState === 'error') {
+                    dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+                    label.textContent = 'Sync Error';
+                } else {
+                    dot.className = 'w-2 h-2 rounded-full bg-slate-300';
+                    label.textContent = 'Offline';
+                }
+            }
+
+            if (currentUser) {
+                const name = currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'User');
+                const initials = getInitials(name);
+                if (avatarBtn) avatarBtn.textContent = initials;
+                if (signedInPanel) signedInPanel.classList.remove('hidden');
+                if (signedOutPanel) signedOutPanel.classList.add('hidden');
+                const pa = document.getElementById('prof-avatar');
+                const pn = document.getElementById('prof-name');
+                const pe = document.getElementById('prof-email');
+                if (pa) pa.textContent = initials;
+                if (pn) pn.textContent = name;
+                if (pe) pe.textContent = currentUser.email || '';
+            } else {
+                if (avatarBtn) avatarBtn.innerHTML = `<i data-lucide="user" class="w-4 h-4"></i>`;
+                if (signedInPanel) signedInPanel.classList.add('hidden');
+                if (signedOutPanel) signedOutPanel.classList.remove('hidden');
+            }
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.app-view').forEach(v => v.classList.add('hidden'));
+            const activeView = document.getElementById(`view-${tab}`);
+            if (activeView) activeView.classList.remove('hidden');
+
+            const titles = {
+                home: 'Home Overview',
+                accounts: 'Accounts & Debt Manager',
+                transactions: 'Transactions',
+                budget: 'Smart Budgets',
+                settings: 'Settings & Data'
+            };
+            const sub = document.getElementById('header-subtitle');
+            if (sub) sub.textContent = titles[tab] || 'Budget Manager';
+
+            document.querySelectorAll('.desk-nav-btn').forEach(btn => {
+                const isAct = btn.dataset.nav === tab;
+                btn.className = isAct
+                    ? 'desk-nav-btn px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all bg-white text-indigo-700 shadow-sm'
+                    : 'desk-nav-btn px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all text-white/90 hover:bg-white/10';
+            });
+            document.querySelectorAll('.mob-nav-btn').forEach(btn => {
+                const isAct = btn.dataset.mobNav === tab;
+                btn.className = isAct
+                    ? 'mob-nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-500/10'
+                    : 'mob-nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-bold text-slate-500 dark:text-slate-400';
+            });
+
+            renderAll();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function shiftMonth(delta) {
+            const [y, m] = selectedMonthKey.split('-').map(Number);
+            const dt = new Date(y, m - 1 + delta, 1);
+            selectedMonthKey = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+            renderAll();
+        }
+
+        function changeActiveLedger(id) {
+            activeLedgerId = id;
+            renderAll();
+        }
+
+        function renderAll() {
+            const ledgerOpts = (settingsMeta.ledgers || []).map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+            const txSel = document.getElementById('tx-ledger-select');
+            const budSel = document.getElementById('bud-ledger-select');
+            if (txSel) { txSel.innerHTML = ledgerOpts; txSel.value = activeLedgerId; }
+            if (budSel) { budSel.innerHTML = ledgerOpts; budSel.value = activeLedgerId; }
+
+            const ml = formatMonthLabel(selectedMonthKey);
+            const tml = document.getElementById('tx-month-label');
+            const bml = document.getElementById('bud-month-label');
+            if (tml) tml.textContent = ml;
+            if (bml) bml.textContent = ml;
+
+            renderHome();
+            renderAccounts();
+            renderTransactions();
+            renderBudgets();
+            renderSettings();
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderHome() {
+            const dl = document.getElementById('home-date-label');
+            if (dl) dl.textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            const gr = document.getElementById('home-greeting');
+            if (gr) {
+                const name = currentUser ? (currentUser.displayName || currentUser.email.split('@')[0]) : '';
+                gr.textContent = name ? `Welcome back, ${name}!` : 'Welcome back!';
+            }
+
+            const savingsTotal = savingsAccounts.reduce((s, a) => s + (Number(a.balance) || 0), 0);
+            let lentDue = 0, debtDue = 0;
+            debts.forEach(d => {
+                const m = getDebtMetrics(d);
+                if (d.type === 'borrowed') debtDue += m.totalDue;
+                else lentDue += m.totalDue;
+            });
+            const portfolioVal = marketStocks.reduce((s, st) => s + (Number(st.qty) || 0) * (Number(st.currentPrice) || 0), 0);
+            const bizReturnsTotal = businessReturns.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+            const netWorth = (savingsTotal + lentDue + portfolioVal + bizReturnsTotal) - debtDue;
+
+            document.getElementById('home-net-worth').textContent = formatMoney(netWorth);
+            document.getElementById('nw-savings').textContent = formatMoney(savingsTotal);
+            document.getElementById('nw-lent').textContent = formatMoney(lentDue);
+            document.getElementById('nw-portfolio').textContent = formatMoney(portfolioVal);
+            document.getElementById('nw-debt').textContent = formatMoney(debtDue);
+
+            const mk = getMonthKey(getTodayISO());
+            const mExp = expenses.filter(e => getMonthKey(e.date) === mk);
+            const inc = mExp.filter(e => e.type === 'income').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+            const sp = mExp.filter(e => e.type === 'expense').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+            document.getElementById('home-exp-income').textContent = formatMoney(inc);
+            document.getElementById('home-exp-spent').textContent = formatMoney(sp);
+            document.getElementById('home-exp-savings').textContent = formatMoney(inc - sp);
+
+            document.getElementById('home-debt-receive').textContent = formatMoney(lentDue);
+            document.getElementById('home-debt-pay').textContent = formatMoney(debtDue);
+            document.getElementById('home-biz-returns').textContent = formatMoney(bizReturnsTotal);
+
+            const recent = [...expenses].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 6);
+            const feed = document.getElementById('home-recent-feed');
+            if (feed) {
+                feed.innerHTML = recent.length ? recent.map(e => `
+                    <button onclick="openExpenseModal('${e.id}')" class="w-full p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-3 text-left transition-colors">
+                        <div class="min-w-0">
+                            <p class="text-xs sm:text-sm font-bold truncate">${e.category}${e.subCategory ? ' › ' + e.subCategory : ''}</p>
+                            <p class="text-[10px] text-slate-500 truncate">${formatDateShort(e.date)}${e.notes ? ' · ' + e.notes : ''}</p>
+                        </div>
+                        <span class="text-xs sm:text-sm font-extrabold shrink-0 ${e.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}">${e.type === 'income' ? '+' : '-'}${formatMoney(e.amount)}</span>
+                    </button>`).join('') : `<p class="text-xs text-slate-400 text-center py-4">No recent transactions yet.</p>`;
+            }
+        }
+
+        function renderAccounts() {
+            const q = (document.getElementById('accounts-search-input')?.value || '').trim().toLowerCase();
+            const savingsTotal = savingsAccounts.reduce((s, a) => s + (Number(a.balance) || 0), 0);
+            let lentDue = 0, debtDue = 0, flowIn = 0, flowOut = 0, pDue = 0, iDue = 0;
+            debts.forEach(d => {
+                const m = getDebtMetrics(d);
+                if (d.type === 'borrowed') { debtDue += m.totalDue; flowOut += m.monthlyInterest; }
+                else { lentDue += m.totalDue; flowIn += m.monthlyInterest; }
+                pDue += m.actualDue; iDue += m.interestDue;
+            });
+            const portfolioVal = marketStocks.reduce((s, st) => s + (Number(st.qty) || 0) * (Number(st.currentPrice) || 0), 0);
+            const bizInvested = businesses.reduce((s, b) => s + (Number(b.invested) || 0), 0);
+
+            document.getElementById('acc-kpi-savings').textContent = formatMoney(savingsTotal);
+            document.getElementById('acc-kpi-lent').textContent = formatMoney(lentDue);
+            document.getElementById('acc-flow-in').textContent = `+${formatMoney(flowIn)}/mo`;
+            document.getElementById('acc-kpi-debt').textContent = formatMoney(debtDue);
+            document.getElementById('acc-flow-out').textContent = `-${formatMoney(flowOut)}/mo`;
+            document.getElementById('acc-kpi-invest').textContent = formatMoney(portfolioVal + bizInvested);
+
+            const showSavings = accFilter === 'all' || accFilter === 'savings';
+            const showPortfolio = accFilter === 'all' || accFilter === 'portfolio';
+            const showBusiness = accFilter === 'all' || accFilter === 'business';
+            const showDebt = accFilter === 'all' || accFilter === 'debt' || accFilter === 'lent';
+
+            document.getElementById('savings-section').classList.toggle('hidden', !showSavings);
+            document.getElementById('portfolio-section').classList.toggle('hidden', !showPortfolio);
+            document.getElementById('business-section').classList.toggle('hidden', !showBusiness);
+            document.getElementById('debt-section').classList.toggle('hidden', !showDebt);
+            document.getElementById('debt-charts-card').classList.toggle('hidden', !showDebt);
+
+            // Savings list
+            const savList = savingsAccounts.filter(a => !q || (a.name + ' ' + (a.notes || '')).toLowerCase().includes(q));
+            document.getElementById('savings-list').innerHTML = savList.length ? savList.map(a => `
+                <button onclick="openSavingsModal('${a.id}')" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between text-left hover:border-blue-400 transition-colors">
+                    <div class="min-w-0">
+                        <p class="text-sm font-extrabold truncate">${a.name}</p>
+                        <p class="text-[11px] text-slate-500 truncate">${formatDateShort(a.date)}${a.notes ? ' · ' + a.notes : ''}</p>
+                    </div>
+                    <p class="text-base font-extrabold text-blue-600 dark:text-blue-400 shrink-0">${formatMoney(a.balance)}</p>
+                </button>`).join('') : `<div class="col-span-full text-xs text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-dashed p-5 text-center">No savings accounts found.</div>`;
+
+            // Portfolio list & chart
+            const stkList = marketStocks.filter(s => !q || s.name.toLowerCase().includes(q));
+            document.getElementById('portfolio-list').innerHTML = stkList.length ? stkList.map(st => {
+                const inv = (Number(st.qty) || 0) * (Number(st.buyPrice) || 0);
+                const cur = (Number(st.qty) || 0) * (Number(st.currentPrice) || 0);
+                const pl = cur - inv;
+                const plPct = inv > 0 ? ((pl / inv) * 100).toFixed(1) : '0.0';
+                return `
+                    <button onclick="openStockModal('${st.id}')" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm text-left space-y-2 hover:border-violet-400 transition-colors">
+                        <div class="flex items-center justify-between">
+                            <p class="text-sm font-extrabold">${st.name}</p>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${pl >= 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'}">${pl >= 0 ? '+' : ''}${formatMoney(pl)} (${plPct}%)</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 text-[11px]">
+                            <div><span class="text-slate-400 block">Qty / Buy</span><span class="font-bold">${st.qty} @ ${formatMoney(st.buyPrice)}</span></div>
+                            <div><span class="text-slate-400 block">Current</span><span class="font-bold">${formatMoney(st.currentPrice)}</span></div>
+                            <div class="text-right"><span class="text-slate-400 block">Value</span><span class="font-extrabold text-violet-600 dark:text-violet-400">${formatMoney(cur)}</span></div>
+                        </div>
+                    </button>`;
+            }).join('') : `<div class="col-span-full text-xs text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-dashed p-5 text-center">No stocks in portfolio yet.</div>`;
+
+            const pChartCard = document.getElementById('portfolio-chart-card');
+            if (showPortfolio && marketStocks.length) {
+                const monthsSet = new Set();
+                marketStocks.forEach(s => (s.snapshots || []).forEach(sn => monthsSet.add(sn.month)));
+                const months = [...monthsSet].sort();
+                if (months.length) {
+                    pChartCard.classList.remove('hidden');
+                    const totals = months.map(mo => marketStocks.reduce((sum, st) => {
+                        const sn = (st.snapshots || []).find(x => x.month === mo);
+                        const price = sn ? Number(sn.price) : Number(st.currentPrice || st.buyPrice);
+                        return sum + (Number(st.qty) || 0) * price;
+                    }, 0));
+                    const pCtx = document.getElementById('portfolio-line-chart');
+                    if (pCtx) {
+                        if (portfolioLineChart) portfolioLineChart.destroy();
+                        portfolioLineChart = new Chart(pCtx, {
+                            type: 'line',
+                            data: { labels: months, datasets: [{ label: 'Portfolio Value', data: totals, borderColor: '#7c3aed', backgroundColor: 'rgba(124,58,237,0.12)', fill: true, tension: 0.35 }] },
+                            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: isDark() ? '#94a3b8' : '#64748b' } }, y: { ticks: { color: isDark() ? '#94a3b8' : '#64748b' } } } }
+                        });
+                    }
+                } else { pChartCard.classList.add('hidden'); }
+            } else { pChartCard.classList.add('hidden'); }
+
+            // Business list
+            const bizList = businesses.filter(b => !q || (b.name + ' ' + (b.notes || '')).toLowerCase().includes(q));
+            document.getElementById('business-list').innerHTML = bizList.length ? bizList.map(b => {
+                const rets = businessReturns.filter(r => r.businessId === b.id).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+                const net = rets - (Number(b.invested) || 0);
+                const pct = b.invested > 0 ? Math.min(100, Math.round((rets / b.invested) * 100)) : 0;
+                return `
+                    <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <div><p class="text-sm font-extrabold">${b.name}</p><p class="text-[10px] text-slate-500">Started ${formatDateShort(b.startDate)}</p></div>
+                            <span class="text-xs font-extrabold ${net >= 0 ? 'text-emerald-600' : 'text-amber-600'}">${net >= 0 ? '+' : ''}${formatMoney(net)}</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800"><span class="text-[10px] text-slate-400 block">Invested</span><span class="font-bold">${formatMoney(b.invested)}</span></div>
+                            <div class="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/10"><span class="text-[10px] text-emerald-600 block">Returns</span><span class="font-bold text-emerald-700 dark:text-emerald-300">${formatMoney(rets)}</span></div>
+                        </div>
+                        <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full bg-amber-500 rounded-full" style="width:${pct}%"></div></div>
+                        <div class="flex gap-2">
+                            <button onclick="openBizReturnsModal('${b.id}')" class="flex-1 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-bold">Returns</button>
+                            <button onclick="openBusinessModal('${b.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Edit</button>
+                        </div>
+                    </div>`;
+            }).join('') : `<div class="col-span-full text-xs text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-dashed p-5 text-center">No business investments yet.</div>`;
+
+            // Debt / Lent charts
+            const dCtx = document.getElementById('debt-doughnut-chart');
+            if (dCtx && showDebt) {
+                if (debtDoughnutChart) debtDoughnutChart.destroy();
+                debtDoughnutChart = new Chart(dCtx, {
+                    type: 'doughnut',
+                    data: { labels: ['To Receive', 'To Pay'], datasets: [{ data: (lentDue || debtDue) ? [lentDue, debtDue] : [1, 0], backgroundColor: ['#10b981', '#f43f5e'], borderWidth: 0 }] },
+                    options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'bottom', labels: { color: isDark() ? '#cbd5e1' : '#475569' } } } }
+                });
+            }
+            const bCtx = document.getElementById('debt-bar-chart');
+            if (bCtx && showDebt) {
+                if (debtBarChart) debtBarChart.destroy();
+                debtBarChart = new Chart(bCtx, {
+                    type: 'bar',
+                    data: { labels: ['Principal Due', 'Interest Due'], datasets: [{ data: [pDue, iDue], backgroundColor: ['#6366f1', '#f59e0b'], borderRadius: 8 }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: isDark() ? '#cbd5e1' : '#475569' } }, y: { ticks: { color: isDark() ? '#cbd5e1' : '#475569' } } } }
+                });
+            }
+
+            // Debt / Lent cards
+            const dList = debts.filter(d => {
+                if (accFilter === 'debt' && d.type !== 'borrowed') return false;
+                if (accFilter === 'lent' && d.type !== 'lent') return false;
+                if (q && !(d.personName + ' ' + (d.notes || '')).toLowerCase().includes(q)) return false;
+                return true;
+            });
+            document.getElementById('debt-list').innerHTML = dList.length ? dList.map(d => {
+                const m = getDebtMetrics(d);
+                const isLent = d.type === 'lent';
+                return `
+                    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm p-4 sm:p-5 space-y-3">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br ${isLent ? 'from-emerald-500 to-teal-600' : 'from-rose-500 to-pink-600'} text-white font-extrabold text-sm flex items-center justify-center shrink-0">${getInitials(d.personName)}</div>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2">
+                                        <h4 class="text-sm sm:text-base font-extrabold truncate">${d.personName}</h4>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isLent ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'}">${isLent ? 'Lent' : 'Debt'}</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500">${m.isSettled ? 'Settled' : 'Active'} · Since ${formatDateShort(d.startDate)}</p>
+                                </div>
+                            </div>
+                            <button onclick="openDebtModal('${d.id}')" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                            <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70"><span class="text-slate-400 block">Principal</span><span class="font-extrabold">${formatMoney(m.principal)}</span></div>
+                            <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70"><span class="text-slate-400 block">Rate / Months</span><span class="font-extrabold">${d.interestType === 'none' ? '0%' : m.rate + '%'} · ${m.totalMonths} mo</span></div>
+                            <div class="p-2 rounded-xl bg-amber-50 dark:bg-amber-500/10"><span class="text-amber-600 block">Interest Due/Paid</span><span class="font-extrabold">${formatMoney(m.interestDue)} / ${formatMoney(m.interestPaid)}</span></div>
+                            <div class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-500/10"><span class="text-indigo-600 block">Total Due</span><span class="font-extrabold text-indigo-700 dark:text-indigo-300">${formatMoney(m.totalDue)}</span></div>
+                        </div>
+                        <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">${buildSummaryText(d, m)}</p>
+                        <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full ${isLent ? 'bg-emerald-500' : 'bg-rose-500'} rounded-full" style="width:${m.paidRatio}%"></div></div>
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="openPaymentModal('${d.id}')" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ Pay</button>
+                            <button onclick="openHistoryModal('${d.id}')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">History (${m.txCount})</button>
+                            <button onclick="openWhatsAppModal('${d.id}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold">WhatsApp</button>
+                        </div>
+                    </div>`;
+            }).join('') : `<div class="text-xs text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-dashed p-6 text-center">No debts or lents found.</div>`;
+        }
+
         // Separate Export / Import (v1.4.1 with Progress Modal, Flexible Parser & Chunked Firestore Batching)
         const BATCH_CHUNK_SIZE = 400;
         let lastPendingSyncOps = null;
@@ -2421,37 +2757,7 @@
         async function addPersonFromSettings() { const inp=document.getElementById('new-person-input'); const v=inp.value.trim(); if(!v)return; if(!settingsMeta.spendPersons.includes(v)){ settingsMeta.spendPersons.push(v); await saveMeta(); } inp.value=''; }
         async function deletePerson(p) { settingsMeta.spendPersons=settingsMeta.spendPersons.filter(x=>x!==p); await saveMeta(); }
 
-        // Separate Export / Import
-        function download(name, text, type) { const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); }
-        function exportExpenseJSON() { download(`expense-manager-${getTodayISO()}.json`, JSON.stringify({ settingsMeta, expenses, budgets }, null, 2), 'application/json'); showToast('Expense Manager exported'); }
-        function exportAccountsJSON() { download(`accounts-debt-manager-${getTodayISO()}.json`, JSON.stringify({ savingsAccounts, debts, debtTransactions, marketStocks, businesses, businessReturns }, null, 2), 'application/json'); showToast('Accounts Manager exported'); }
-        function handleImportExpenseJSON(ev) {
-            const f=ev.target.files[0]; if(!f)return;
-            const r=new FileReader(); r.onload=async()=>{
-                try {
-                    const data=JSON.parse(r.result);
-                    if(data.settingsMeta) settingsMeta=data.settingsMeta;
-                    if(Array.isArray(data.expenses)) expenses=data.expenses;
-                    if(Array.isArray(data.budgets)) budgets=data.budgets;
-                    saveLocalAll(); if(currentUser) await uploadLocalToCloud(); renderAll(); showToast('Expense Manager imported!');
-                } catch { showToast('Invalid JSON file','error'); }
-            }; r.readAsText(f); ev.target.value='';
-        }
-        function handleImportAccountsJSON(ev) {
-            const f=ev.target.files[0]; if(!f)return;
-            const r=new FileReader(); r.onload=async()=>{
-                try {
-                    const data=JSON.parse(r.result);
-                    if(Array.isArray(data.savingsAccounts)) savingsAccounts=data.savingsAccounts;
-                    if(Array.isArray(data.debts)) debts=data.debts;
-                    if(Array.isArray(data.debtTransactions)) debtTransactions=data.debtTransactions;
-                    if(Array.isArray(data.marketStocks)) marketStocks=data.marketStocks;
-                    if(Array.isArray(data.businesses)) businesses=data.businesses;
-                    if(Array.isArray(data.businessReturns)) businessReturns=data.businessReturns;
-                    saveLocalAll(); if(currentUser) await uploadLocalToCloud(); renderAll(); showToast('Accounts Manager imported!');
-                } catch { showToast('Invalid JSON file','error'); }
-            }; r.readAsText(f); ev.target.value='';
-        }
+        // CSV Exports (JSON Export / Import & download helper are defined above)
         function exportExpensesCSV() {
             const rows=['Date,Ledger,Type,Category,SubCategory,Tag,Person,Amount,Notes',...expenses.map(e=>`${e.date},"${e.ledgerId||'personal'}",${e.type},"${e.category}","${e.subCategory||''}","${e.tag||''}","${e.person||''}",${e.amount},"${(e.notes||'').replace(/"/g,'""')}"`)];
             download(`expenses-${getTodayISO()}.csv`, rows.join('\n'), 'text/csv'); showToast('Expenses CSV exported');
